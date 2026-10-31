@@ -128,5 +128,70 @@ calls.length = 0;
 await D.commitMacros();
 check("переименование уходит без раскладки", calls.length === 1 && !("keymap" in calls[0].body));
 
+// Находки ревью: номера макросов не должны расходиться с клавишами и сочетаниями
+reset();
+D.updateMacros((d) => d.push({ ...macro("копия") }));
+check("новый макрос не сдвигает номера и не задевает сочетания", D.macrosView()[3].name === "копия" && D.triggersView().length === 0);
+await D.commitMacros();
+check("запись без лишних сочетаний и раскладки", !("triggers" in calls.at(-1).body) && !("keymap" in calls.at(-1).body), JSON.stringify(calls.at(-1).body));
+
+reset();
+D.setKeyAction("base", 50, { type: "key", hid: 4, mods: 0 });
+D.removeMacro(0);
+check("после удаления макроса снимки раскладки не откатываются на старые номера", D.undoKeymap() === false);
+check("клавиша 11 сохранила сдвинутый номер", D.keymapView().base[11]?.index === 1);
+
+reset();
+store.server.profile.macros = [macro("A")];
+store.server.profile.keymap = { base: {}, fn: {} };
+store.server.profile.triggers = [{ mods: ["ctrl"], hid: 16, macro: 0 }];
+D.removeMacro(0);
+check("сочетание удалённого единственного макроса скрыто", D.triggersView().length === 0);
+await D.commitMacros();
+check("сочетание удалённого единственного макроса снято", JSON.stringify(calls.at(-1).body.triggers) === "[]", JSON.stringify(calls.at(-1).body));
+
+reset();
+store.server.profile.macros = [macro("A")];
+store.server.profile.keymap = { base: {}, fn: {} };
+store.server.profile.triggers = [{ mods: ["ctrl"], hid: 16, macro: 0 }];
+D.removeMacro(0);
+D.updateMacros((d) => d.push(macro("новый")));
+check("новый макрос не наследует сочетание удалённого", D.triggersView().length === 0);
+
+reset();
+store.server.profile.triggers = [{ mods: ["ctrl"], hid: 16, macro: 2 }];
+D.removeMacro(0);
+check("сочетание показывается у сдвинутого макроса", D.triggersView()[0].macro === 1 && D.triggersView()[0].i === 0);
+
+reset();
+D.removeMacro(1);
+check("счётчик: одно удаление — без служебных меток", D.macrosChangeCount() === 2, String(D.macrosChangeCount()));
+D.undoMacros();
+check("после отмены удаления черновика нет", store.drafts.macros === null);
+
+reset();
+D.updateMacros((d) => d.push(macro("X")));
+D.removeMacro(3);
+check("добавил и удалил — черновика нет", store.drafts.macros === null);
+
+reset();
+D.updateMacros((d) => { d[0].name = "A2"; });
+D.removeMacro(1);
+D.undoMacros();
+check("отмена удаления снимает связь клавиш с черновиком", (globalThis.localStorage.getItem("draft.macroKeys") ?? "null").includes("11") === false);
+D.setKeyAction("base", 11, { type: "macro", index: 0, mode: 1 });
+const rk2 = await D.commitKeymap();
+check("после отмены клавиша снова пишется раскладкой", calls.at(-1).path === "/api/keymap/commit", JSON.stringify(rk2));
+
+reset();
+{
+  const p = D.commitMacros.length; void p;
+  D.updateMacros((d) => { d[0].name = "A2"; });
+  const pending = D.commitMacros();
+  D.updateMacros((d) => { d[1].name = "B2"; });
+  await pending;
+  check("правка во время записи остаётся черновиком", D.macrosView()[1].name === "B2" && store.drafts.macros !== null && store.server.profile.macros[1].name === "B");
+}
+
 console.log(`\nитог: ${ok} ок, ${fail} провалов`);
 process.exit(fail ? 1 : 0);

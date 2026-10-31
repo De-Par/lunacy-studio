@@ -62,5 +62,19 @@ st.d["macros"] = []
 sent.clear(); c.on_key(0x4D, {"win"}); time.sleep(0.3)
 check("макроса больше нет — ничего не проигрывается", [s for s in sent if s[1] != C.MASK_VK] == [], sent)
 
+class _Store:
+    def __init__(self, t): self.t = t
+    def get(self, k): return self.t if k == "triggers" else []
+c2 = C.Combos(_Store([1, {"mods": None, "hid": 0x10, "macro": 0}, {"mods": ["ctrl"], "hid": 0x10, "macro": 0}]), sender=lambda i: None, pressed=lambda v: False)
+check("испорченные записи пропущены, целая осталась", len(c2.table) == 1, c2.table)
+
+from studio import actions as A
+for text, bad in (("Hello мир", False), ("Цена 100$", True), ("Дата 12/05, всё", False), ("plain text 1/2", False)):
+    try:
+        A.text_to_actions(text); got = False
+    except ValueError:
+        got = True
+    check(f"текст макроса {text!r}: {'отказ' if bad else 'набирается'}", got == bad)
+
 print(f"\nитог: {ok} ок, {fail} провалов")
 sys.exit(1 if fail else 0)

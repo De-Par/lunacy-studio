@@ -316,7 +316,7 @@ class Keyboard:
     def img(self):
         if not self._img:
             p = find(DEV + "&mi_02")
-            if not p: raise RuntimeError("интерфейс экрана MI_02 не найден")
+            if not p: raise RuntimeError("экран клавиатуры не найден: он доступен только по кабелю (ползунок в центре)")
             self._img = HidDevice(p, overlapped=True)
         return self._img
 
@@ -346,6 +346,10 @@ class Keyboard:
                 if progress: progress(i + 1, n)
         dt = time.perf_counter() - t0
         return {"ack": ack, "chunks": n, "seconds": dt, "chunk_acks": acks}
+
+    @staticmethod
+    def cable_present():
+        return bool(find(DEV + "&mi_03"))
 
     @staticmethod
     def present():

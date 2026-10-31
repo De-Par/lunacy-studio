@@ -190,7 +190,7 @@ function renderProfiles() {
         ${p.has_settings ? `<span class="chip">${icon("settings")}поведение</span>` : ""}</span>`;
     return `<div class="prof" data-name="${esc(p.name)}" ${isActive ? "data-active" : ""} tabindex="-1">
       <div class="prof-kb" aria-hidden="true"><canvas data-mode="${lt.kind === "user" ? 1 : lt.mode ?? 11}"></canvas></div>
-      <b><span class="pname">${esc(p.name)}</span>${isActive ? `<span class="tag gold">применён</span>` : ""}</b>
+      <b><span class="pname" title="${esc(p.name)}">${esc(p.name)}</span>${isActive ? `<span class="tag gold">применён</span>` : ""}</b>
       <small class="muted">${esc(fmt.dateTime(p.saved_at) || "дата неизвестна")}</small>
       ${chips}
       <div class="acts">
@@ -457,7 +457,7 @@ function renderApp() {
         <label class="toggle"><input type="checkbox" id="updAuto" aria-labelledby="t-upd" aria-describedby="d-upd" ${store.server.updates?.auto !== false ? "checked" : ""}><i></i></label>
       </div>
       <div class="set-row">
-        <span class="t">Версия ${esc(store.server.version || "")}</span><span class="d" id="updState">${updText(store.status?.update)}</span>
+        <span class="t">Версия ${esc(store.server.version || "")}</span><span class="d" id="updState">${esc(updText(store.status?.update))}</span>
         <button class="btn small" id="updCheck">${icon("refresh")}Проверить сейчас</button>
       </div>
       <div class="divider"></div>
@@ -465,7 +465,7 @@ function renderApp() {
       <dl class="device about">
         <dt>Программа</dt><dd>Lunacy Studio ${esc(store.server.version || "")} — неофициальная программа, не связана с производителем клавиатуры. Локальный сервис, адрес 127.0.0.1:47800</dd>
         <dt>Исходники</dt><dd><a href="https://github.com/ninezeroshine/lunacy-studio" target="_blank" rel="noopener">github.com/ninezeroshine/lunacy-studio</a> · лицензия MIT</dd>
-        <dt>Данные</dt><dd>%APPDATA%\\LunacyStudio — настройка, профили, «Мои видео», миниатюры слотов, журнал studio.log. Обновление и удаление программы их не трогают</dd>
+        <dt>Данные</dt><dd>%APPDATA%\\LunacyStudio — настройка, профили, «Мои видео», миниатюры слотов, журнал studio.log. Обновление и удаление программы их не трогают. Удаление снимает только автозапуск и подключение к Claude Code</dd>
         <dt>Прошивка</dt><dd>${store.server.device?.firmware ? esc(store.server.device.firmware) : `<span class="muted">появится при подключении</span>`}</dd>
       </dl>
     </div>`;

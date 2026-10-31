@@ -37,6 +37,10 @@ class FakeKeyboard:
         FakeKeyboard.last = self
 
     @staticmethod
+    def cable_present():
+        return not FakeKeyboard.wireless_next
+
+    @staticmethod
     def present():
         return True
 

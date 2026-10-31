@@ -3,7 +3,7 @@ import { $, $$, esc, transition, fmt, reduceMotion, keepFocus } from "./core/dom
 import { icon } from "./core/icons.js";
 import { store, on, emit, same, blockReason } from "./core/store.js";
 import { get, post, humanError } from "./core/api.js";
-import { toast, toastError, act, initTips } from "./core/feedback.js";
+import { toast, toastError, act, initTips, confirmDialog } from "./core/feedback.js";
 import { openPalette, addCommands } from "./core/palette.js";
 import * as D from "./core/drafts.js";
 import { startStarfield } from "./core/starfield.js";
@@ -20,7 +20,7 @@ import signalsPage from "./pages/signals.js";
 import settingsPage, { applyMotion } from "./pages/settings.js";
 
 const PAGES = [overviewPage, keysPage, macrosPage, lightPage, screenPage, signalsPage, settingsPage];
-let current = null, cleanup = null, revealed = false, target = null, revealRun = null;
+let current = null, cleanup = null, revealed = false, target = null, revealRun = null, lastHash = location.hash;
 
 // ---------- каркас ----------
 function renderShell() {
@@ -56,6 +56,12 @@ async function route() {
   const params = Object.fromEntries(new URLSearchParams(q || ""));
   const samePage = (target ?? current) === page;
   if (samePage && !Object.keys(params).length) return;
+  const lose = !samePage && current?.leaveWarning?.();
+  if (lose && !(await confirmDialog({ title: `Уйти из раздела «${current.title}»?`, body: lose, confirm: "Уйти", cancel: "Остаться", danger: true }))) {
+    location.hash = lastHash;
+    return;
+  }
+  lastHash = location.hash;
   target = page;
   const mount = () => {
     revealRun?.cancel(); revealRun = null; // первая сборка не должна дорисовывать старую страницу поверх новой
@@ -110,12 +116,19 @@ function renderDraftBar() {
   }
   bar.inert = false; clearTimeout(bar._clear);
   const block = blockReason(), canUndo = D.canUndo(kind);
-  keepFocus(bar, () => { bar.innerHTML = `
-    <div class="what">Не записано в клавиатуру: <b>${n}</b> ${fmt.plural(n, "изменение", "изменения", "изменений")} ${what}</div>
+  // кнопки не пересоздаём: правка поля применяется при нажатии мыши, и новая кнопка под курсором съела бы щелчок
+  if (!$("[data-a=commit]", bar)) bar.innerHTML = `
+    <div class="what"></div>
     <span class="msg" id="draftMsg"></span>
-    <button class="btn quiet" data-a="undo" ${canUndo ? 'data-tip="Ctrl+Z"' : 'aria-disabled="true" data-tip="Шагов назад нет: после перезагрузки страницы история начинается заново"'}>${icon("undo")}Шаг назад</button>
+    <button class="btn quiet" data-a="undo">${icon("undo")}Шаг назад</button>
     <button class="btn quiet" data-a="discard">Отменить всё</button>
-    <button class="btn primary" data-a="commit" aria-disabled="${!!block}" ${block ? `data-tip="${esc(block[0])}"` : ""}>Записать в клавиатуру <span class="kbd">Ctrl S</span></button>`; });
+    <button class="btn primary" data-a="commit">Записать в клавиатуру <span class="kbd">Ctrl S</span></button>`;
+  $(".what", bar).innerHTML = `Не записано в клавиатуру: <b>${n}</b> ${fmt.plural(n, "изменение", "изменения", "изменений")} ${what}`;
+  const ub = $("[data-a=undo]", bar), cb = $("[data-a=commit]", bar);
+  ub.setAttribute("aria-disabled", String(!canUndo));
+  ub.dataset.tip = canUndo ? "Ctrl+Z" : "Шагов назад нет: после перезагрузки страницы и удаления макроса история начинается заново";
+  cb.setAttribute("aria-disabled", String(!!block));
+  if (block) cb.dataset.tip = block[0]; else cb.removeAttribute("data-tip");
   bar.dataset.page = current.id;
   bar.classList.add("on");
   bar.onclick = async (e) => {
@@ -124,7 +137,8 @@ function renderDraftBar() {
     if (b.dataset.a === "discard") {
       const snap = D.snapshot();
       discard();
-      toast("Черновик отменён", { sub: "Клавиатура не менялась", undo: () => D.restore(snap), undoLabel: "Вернуть" });
+      if (kind === "keymap" && D.keymapChanges().length) toast("Остались назначения макросов", { sub: "Их сдвинуло незаписанное удаление макроса: отмени его в разделе «Макросы»" });
+      else toast("Черновик отменён", { sub: "Клавиатура не менялась", undo: () => D.restore(snap), undoLabel: "Вернуть" });
     }
     if (b.dataset.a === "commit") await commitDraft(b, commit);
   };
@@ -255,7 +269,7 @@ document.addEventListener("keyup", (e) => { if (!typing(e)) current?.onKey?.(e, 
 addCommands(() => [
   ...PAGES.map((p) => ({ title: p.title, group: "Раздел", run: () => go(p.id) })),
   { title: "Записать раскладку в клавиатуру", group: "Действие", keywords: "сохранить ctrl s", run: () => commitDraft(null, D.commitKeymap) },
-  { title: "Синхронизировать время экрана", group: "Действие", keywords: "часы", run: () => busyToast() || post("/api/screen/time", {}).then(() => toast("Время на клавиатуре обновлено")).catch(toastError) },
+  { title: "Синхронизировать время экрана", group: "Действие", keywords: "часы", run: () => busyToast() || post("/api/screen/time", {}).then((r) => toast(r.message || "Время на клавиатуре обновлено")).catch(toastError) },
   { title: "Найти сочетание клавиш", group: "Действие", keywords: "горячие подсказчик поиск", run: () => go("signals", { find: 1 }) },
   { title: "Подсказчик горячих клавиш: вкл / выкл", group: "Действие", run: async () => {
     const v = !store.server.profile.smart.hints;

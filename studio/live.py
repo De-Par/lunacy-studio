@@ -70,6 +70,7 @@ class LiveEngine:
         self.hotkeys = Hotkeys()
         self.fg_exe, self.lang = "", 0
         self.overlay = None                 # что сейчас рисуется (для интерфейса)
+        self._ov = None                     # подпись кадра, пока он считается
         self.flashes = []                   # [(до, kind, данные)]
         self._flash_lock = threading.Lock()
         self.claude = {"state": "idle", "since": 0.0}
@@ -136,13 +137,13 @@ class LiveEngine:
         if el < total:
             if el < 2:                                       # старт: F-ряд заполняется и гаснет
                 lit, k = min(1.0, el / 1.4) * n, min(1.0, (2 - el) / 0.6)
-                self.overlay = "таймер: старт"
+                self._ov = "таймер: старт"
             else:
                 mark = int(el // 300)
                 if not mark or el - mark * 300 >= 2:         # между отметками таймер не рисует
                     return None
                 lit, k = el / total * n, min(1.0, (2 - (el - mark * 300)) / 0.4)
-                self.overlay = "таймер: прогресс"
+                self._ov = "таймер: прогресс"
             for i, key in enumerate(F_ROW):
                 frame[key.light_index] = scale(GOLD, k * max(0.0, min(1.0, lit - i))) if lit > i else scale(GOLD, 0.06 * k)
             return frame
@@ -157,7 +158,7 @@ class LiveEngine:
             return None
         else:                                                # медленный пульс Esc до нажатия клавиши
             frame[ESC.light_index] = scale(GOLD, 0.2 + 0.8 * (0.5 + 0.5 * math.sin(now * 2.2)))
-        self.overlay = "таймер: время вышло"
+        self._ov = "таймер: время вышло"
         return frame
 
     # ---- слои ----
@@ -179,7 +180,7 @@ class LiveEngine:
             k = K.BY_VK.get(vk)
             if k:
                 frame[k.light_index] = (255, 255, 255)
-        self.overlay = f"подсказки {combo} · {self.hotkeys.app_for(self.fg_exe) or 'общие'}"
+        self._ov = f"подсказки {combo} · {self.hotkeys.app_for(self.fg_exe) or 'общие'}"
         return frame
 
     def _flash(self, now):
@@ -194,7 +195,7 @@ class LiveEngine:
             k = min(1.0, t / 0.4)
             letters = {K.BY_HID[h].light_index for h in range(0x04, 0x1E) if h in K.BY_HID}
             frame = {key.light_index: scale(c, k if key.light_index in letters else k * 0.15) for key in K.KEYS}
-            self.overlay = "раскладка " + ("RU" if data == 0x0419 else "EN")
+            self._ov = "раскладка " + ("RU" if data == 0x0419 else "EN")
             return frame
         if kind == "done":
             phase = 1.0 - t / 1.6
@@ -202,14 +203,14 @@ class LiveEngine:
             for key in K.KEYS:
                 d = abs(key.col / 18 - phase)
                 frame[key.light_index] = scale((20, 255, 80), max(0.0, 1 - d * 4))
-            self.overlay = "Claude Code: готово"
+            self._ov = "Claude Code: готово"
             return frame
         if kind == "error":                                  # короткий коралловый пульс по F-ряду и Esc
             k = math.sin(math.pi * min(1.0, 1.0 - t / 1.6) * 2) ** 2
             frame = {key.light_index: DIM for key in K.KEYS}
             for key in (*F_ROW, ESC):
                 frame[key.light_index] = scale((226, 135, 122), 0.15 + 0.85 * k)
-            self.overlay = "Claude Code: ошибка"
+            self._ov = "Claude Code: ошибка"
             return frame
         return None
 
@@ -224,7 +225,7 @@ class LiveEngine:
         for key in K.KEYS:
             if key.row == 0 or key.name == "Enter":
                 frame[key.light_index] = scale((255, 150, 0), k)
-        self.overlay = "Claude Code ждёт ответа"
+        self._ov = "Claude Code ждёт ответа"
         return frame
 
     def _software(self, smart, now):
@@ -270,7 +271,7 @@ class LiveEngine:
                 if k.row == 0:
                     d = min(abs(k.col / 18 - phase), 1 - abs(k.col / 18 - phase))
                     frame[k.light_index] = mix(frame[k.light_index], (255, 140, 0), max(0.0, 1 - d * 6))
-        self.overlay = {"solid": "сплошной цвет", "heatmap": "тепловая карта", "ambilight": "Ambilight",
+        self._ov = {"solid": "сплошной цвет", "heatmap": "тепловая карта", "ambilight": "Ambilight",
                         "load": "нагрузка системы"}[mode]
         return frame
 
@@ -293,15 +294,16 @@ class LiveEngine:
                     self._merge_counts()
                 self.watcher.counting = bool(smart.get("heatmap_count"))
 
-                self.overlay = None
+                self._ov = None
                 frame = None
                 if self.preview and self.preview[0] > now:
-                    frame, self.overlay = self.preview[1], self.preview[2]
+                    frame, self._ov = self.preview[1], self.preview[2]
                 else:
                     self.preview = None
                     frame = (self._hints(smart) or self._flash(now)
                              or (self._claude_attention(now) if smart.get("claude") else None)
                              or self._timer(now) or self._software(smart, now))
+                self.overlay = self._ov                  # целиком: опрос интерфейса не должен застать None между кадрами
                 if frame is not None:
                     try:
                         k = max(0.0, min(1.0, float(smart.get("brightness", 1.0))))

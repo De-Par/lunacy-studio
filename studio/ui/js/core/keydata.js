@@ -131,6 +131,13 @@ const US = (() => {
   return m;
 })();
 const RU = "фисвуапршолдьтщзйкыегмцчня";
+// русская раскладка на клавишах знаков и цифр; то же, что знает actions.py
+const RU_KEYS = (() => {
+  const m = {};
+  "1234567890".split("").forEach((c, i) => { m[0x1e + i] = [c, "!\"№;%:?*()"[i]]; });
+  Object.assign(m, { 0x35: ["ё", "Ё"], 0x2f: ["х", "Х"], 0x30: ["ъ", "Ъ"], 0x33: ["ж", "Ж"], 0x34: ["э", "Э"], 0x36: ["б", "Б"], 0x37: ["ю", "Ю"], 0x38: [".", ","], 0x31: ["\\", "/"] });
+  return m;
+})();
 
 // Что наберёт макрос: учитывает Shift; ru=true — как будет в русской раскладке
 export function macroPreview(actions, ru = false) {
@@ -139,7 +146,7 @@ export function macroPreview(actions, ru = false) {
     if (v === 0xe1 || v === 0xe5) { shift = kind === "down"; continue; }
     if (kind !== "down") continue;
     if (ru && v >= 0x04 && v <= 0x1d) { const c = RU[v - 0x04]; out += shift ? c.toUpperCase() : c; continue; }
-    const pair = US[v];
+    const pair = (ru && RU_KEYS[v]) || US[v];
     out += pair ? pair[shift ? 1 : 0] : `[${hidName(v)}]`;
   }
   return out;

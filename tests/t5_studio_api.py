@@ -1,10 +1,12 @@
 """Сквозная проверка запущенного Lunacy Studio через API. Меняет состояние клавиатуры и возвращает его;
 сброс к заводскому оставляет пустые раскладку и макросы, а готовый фон (если есть manifest) заливает в слот 2.
-Запуск при работающем сервисе: python -I tests/t5_studio_api.py
-Без железа — против заглушки (tests/stub_studio.py): STUDIO_URL=http://127.0.0.1:47801"""
+Запуск против заглушки (tests/stub_studio.py): STUDIO_URL=http://127.0.0.1:47801 python -I tests/t5_studio_api.py
+На настоящей клавиатуре — только сознательно: STUDIO_URL=http://127.0.0.1:47800 и LUNACY_ALLOW_REAL=1."""
 import json, os, re, sys, time, ctypes, urllib.request, urllib.parse, urllib.error
 sys.stdout.reconfigure(encoding="utf-8")
-BASE = os.environ.get("STUDIO_URL", "http://127.0.0.1:47800")
+BASE = os.environ.get("STUDIO_URL")
+if not BASE or (BASE.endswith(":47800") and os.environ.get("LUNACY_ALLOW_REAL") != "1"):
+    sys.exit("тест сбрасывает клавиатуру к заводским: задай STUDIO_URL заглушки (tests/stub_studio.py)")
 TOKEN = re.search(r'STUDIO_TOKEN = "([^"]+)"', urllib.request.urlopen(BASE + "/").read().decode()).group(1)
 
 
@@ -179,6 +181,18 @@ old = ORIG["lighting"]
 if old["kind"] == "effect":     # вернуть эффект и режим экрана, которые были до теста
     call("/api/lighting/effect", {k: old[k] for k in ("mode", "rgb", "colorful", "brightness", "speed", "direction")})
 call("/api/screen/display", {"display": ORIG["screen"]["display"], "slot": ORIG["screen"]["slot"]})
+
+e = err("/api/profiles/import", {"foo": 1})
+check("чужой JSON не импортируется", e and e[0] == 400, str(e))
+e = err("/api/profiles/import", {"format": "other", "keymap": {}})
+check("файл другого формата не импортируется", e and e[0] == 400, str(e))
+e = err("/api/profiles/import", {"lighting": {"kind": "user", "user_colors": {"5": [1, 2]}}})
+check("цвет из двух чисел отклоняется при импорте", e and e[0] == 400, str(e))
+r = json.loads(urllib.request.urlopen(urllib.request.Request(BASE + "/api/claude", data=b'{"event":"attention"}',
+                                                             headers={"Content-Type": "text/plain"})).read())
+check("хук не в JSON (простой запрос чужого сайта) игнорируется", r.get("ignored") is True, str(r))
+hdr = get("/")[1]
+check("страница не встраивается в чужой сайт", hdr.get("X-Frame-Options") == "DENY" and "frame-ancestors" in hdr.get("Content-Security-Policy", ""))
 
 print(f"\nитог: {ok} ок, {fail} провалов")
 sys.exit(1 if fail else 0)

@@ -5,10 +5,12 @@ import { icon } from "./icons.js";
 import { post } from "./api.js";
 import { confirmDialog, toast, toastError } from "./feedback.js";
 
-let chip = null, last = "";
+let chip = null, last = "", lastStatus = null;
 
 export function renderUpdate(st) {
   const u = st?.update;
+  if (u?.status === "error" && lastStatus && lastStatus !== "error") toast("Обновление не установилось", { sub: u.error || "", kind: "err", timeout: 10000 });
+  lastStatus = u?.status;
   if (!chip) {
     chip = document.createElement("button");
     chip.className = "btn small update-chip"; chip.id = "updateChip"; chip.hidden = true;
@@ -29,10 +31,20 @@ export function renderUpdate(st) {
 }
 
 export async function openUpdate() {
+  if (lastStatus === "downloading" || lastStatus === "installing") { toast("Обновление уже идёт", { sub: "Studio перезапустится сама" }); return; }
   let u;
   try { u = await post("/api/update/check", {}); } catch (e) { toastError(e); return; }
   if (!u.available) { toast(`У тебя последняя версия — ${u.current}`); return; }
   const notes = (u.notes || "").replace(/\r/g, "").trim();
+  if (!u.installed) {                // портативная версия и запуск из исходников сами не обновляются
+    const open = await confirmDialog({
+      title: `Вышла версия ${u.latest}`, confirm: "Открыть страницу выпуска", cancel: "Позже",
+      body: `Сейчас у тебя ${u.current}. Сама обновляется только установленная программа: портативную версию скачай заново, копию из исходников обнови через git pull.`,
+      code: notes ? notes.slice(0, 1800) + (notes.length > 1800 ? "\n…" : "") : "",
+    });
+    if (open && u.url) window.open(u.url, "_blank", "noopener");
+    return;
+  }
   const ok = await confirmDialog({
     title: `Обновить Lunacy Studio до ${u.latest}?`, confirm: "Обновить",
     body: `Сейчас у тебя ${u.current}. Studio скачает установщик с GitHub, проверит его и перезапустится — это около минуты. Профиль, макросы и «Мои видео» останутся.`,

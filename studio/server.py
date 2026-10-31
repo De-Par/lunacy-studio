@@ -36,9 +36,14 @@ EFFECTS = ["Выключить", "Статичный", "Загорается п�
            "Наклонённая волна", "Курсирующий"]
 
 
+def refused_text(e):
+    return f"{e}. Если открыта фирменная программа Lunacy, закрой её и повтори"
+
+
 class Job:
     def __init__(self):
         self.lock = threading.Lock()
+        self.blocked = lambda: False                    # идёт обновление: Studio вот-вот закроется
         self.state = {"name": None, "progress": 0, "total": 0, "status": "idle", "message": ""}
 
     def start(self, name, fn, kind=None):
@@ -46,6 +51,8 @@ class Job:
         with self.lock:
             if self.state["status"] == "running":
                 raise RuntimeError(f"уже идёт: {self.state['name']}")
+            if self.blocked():
+                raise RuntimeError("идёт обновление программы: Studio скоро перезапустится, повтори после этого")
             self.state = {"name": name, "kind": kind, "progress": 0, "total": 0, "status": "running", "message": "",
                           "step": None, "started": time.time()}
 
@@ -53,6 +60,9 @@ class Job:
             try:
                 msg = fn(self)
                 self.state.update(status="done", message=msg or "готово")
+            except Refused as e:
+                log.warning("задача %s: %s", name, e)
+                self.state.update(status="error", message=refused_text(e))
             except Exception as e:
                 log.exception("задача %s", name)
                 self.state.update(status="error", message=str(e))
@@ -64,6 +74,7 @@ class App:
         self.store, self.dm, self.engine, self.watcher, self.on_quit = store, dm, engine, watcher, on_quit
         self.updater = Updater(store, on_quit)
         self.job = Job()
+        self.job.blocked = self.updater.busy
         self.autostart_cmd = f'"{os.path.join(os.path.dirname(sys.executable), "pythonw.exe")}" -I "{os.path.join(HERE, "main.py")}" --no-browser'
 
     # ---- состояние ----
@@ -185,18 +196,19 @@ class App:
 
     def _guarded(self, what, fn):
         """Многошаговая запись: если связь оборвётся посередине, клавиатура останется в промежуточном состоянии.
-        Метка ставится, когда запись в клавиатуру действительно началась, и снимается после успеха —
-        интерфейс показывает баннер. Нет клавиатуры или она занята — метки нет: ничего не записано."""
+        Метка стоит на время записи и остаётся при обрыве — интерфейс показывает баннер. Нет клавиатуры или она
+        занята — метки нет: ничего не записано. Прежний обрыв другой записи эта запись не лечит: его метка возвращается."""
         def go(kb):
             kb.wrote = False
+            prev = self.store.data.get("unsynced")
             self.store.set(what, "unsynced")
             try:
                 r = fn(kb)
             except Exception:
-                if not kb.wrote:              # отказ до первых данных: ничего не записано, баннер не нужен
-                    self.store.set(None, "unsynced")
+                if not kb.wrote:              # отказ до первых данных: ничего не записано, состояние прежнее
+                    self.store.set(prev, "unsynced")
                 raise
-            self.store.set(None, "unsynced")
+            self.store.set(None if prev == what else prev, "unsynced")
             return r
         return go
 
@@ -342,13 +354,17 @@ class App:
         return {"ok": True}
 
     # ---- экран ----
+    def _need_cable(self):
+        kb = self.dm.kb
+        if self.dm.connected and kb and kb.wireless:
+            raise ValueError("экран заливается только по кабелю: через ресивер 2.4G и Bluetooth интерфейса экрана нет. Подключи кабель (ползунок в центр)")
+
     def _upload(self, slot, name, source, load_frames, raw=False, lib=None):
         """Общий конвейер заливки: кадры → подготовка → 04 72 → показ как в screen_display → миниатюра слота.
         load_frames() -> [(bgra, delay_ms)] выполняется уже в фоновой задаче; raw=True — кадры уже RGB565
         (их собрал редактор в браузере), тогда [(rgb565, delay_ms)]."""
         display = self.store.get("screen")["display"]
-        if self.dm.connected and self.dm.kb and self.dm.kb.wireless:
-            raise ValueError("экран заливается только по кабелю: через ресивер 2.4G и Bluetooth интерфейса экрана нет. Подключи кабель (ползунок в центр)")
+        self._need_cable()
 
         def work(job):
             from lunacy import images
@@ -363,7 +379,12 @@ class App:
 
             def go(kb):
                 kb.screen_prepare(slot)
-                r = kb.upload(slot, data, delays, progress=lambda i, n: job.state.update(progress=i, total=n))
+                try:
+                    r = kb.upload(slot, data, delays, progress=lambda i, n: job.state.update(progress=i, total=n))
+                except Exception:
+                    if job.state["progress"]:     # часть блоков уже во флеш: миниатюра прежнего видео стала неправдой
+                        S.clear(slot)
+                    raise
                 bad = sum(1 for a in r["chunk_acks"] if not a or a[1] != 1)
                 if bad:
                     raise RuntimeError(f"клавиатура не подтвердила {bad} блоков из {r['chunks']}; залейте ещё раз")
@@ -391,6 +412,7 @@ class App:
         Заодно кадры ложатся в библиотеку Studio: вернуться к ним можно без повторной правки."""
         slot = P._int(headers.get("X-Slot", "2"), 1, 2, "слот")
         name, source, delays = self._frames_in(body, headers)
+        self._need_cable()                                            # до библиотеки: отказ не должен оставлять в ней запись
         lib, note = None, None
         try:
             lib = LB.save(name, source, body, delays)[0]["id"]
@@ -518,6 +540,9 @@ class App:
             raise Offline("клавиатура не подключена")
         if self.dm.kb.wireless:
             raise ValueError("графика экрана заливается только по кабелю: через ресивер 2.4G интерфейса экрана нет")
+        fw = (self.dm.info or {}).get("firmware")
+        if fw not in G.TESTED_FIRMWARE and not b.get("any_firmware"):
+            raise ValueError(f"набор проверен только на прошивке {', '.join(G.TESTED_FIRMWARE)}, а у этой клавиатуры {fw or 'версия неизвестна'}")
 
         def work(job):
             job.state["total"] = blocks
@@ -655,17 +680,31 @@ class App:
                  ("lighting", lighting, l),
                  ("settings", (lambda kb: kb.settings(**st)) if st is not None else None, st)]   # None = не трогали
         job.state["total"] = len(steps)
+        prev, wrote = self.store.data.get("unsynced"), False
+
         def marked(fn):
             def go(kb):
+                nonlocal wrote
+                kb.wrote = False
                 self.store.set(title, "unsynced")             # снимется только после последнего шага
-                return fn(kb)
+                try:
+                    return fn(kb)
+                finally:
+                    wrote = wrote or kb.wrote
             return go
-        for i, (step, fn, value) in enumerate(steps):
-            job.state.update(step=step, progress=i)
-            if fn:
-                self.dm.run(marked(fn), f"{title}: {step}", wait=None)
-                self.store.set(value, step)
-            job.state["progress"] = i + 1
+        try:
+            for i, (step, fn, value) in enumerate(steps):
+                job.state.update(step=step, progress=i)
+                if fn:
+                    self.dm.run(marked(fn), f"{title}: {step}", wait=None)
+                    self.store.set(value, step)
+                job.state["progress"] = i + 1
+        except Exception:
+            if wrote:
+                self._diverged()                              # часть уже в клавиатуре: прежнее имя профиля больше не правда
+            else:
+                self.store.set(prev, "unsynced")              # отказ до первых данных: ничего не записано
+            raise
         self.store.set(content.get("triggers") or [], "triggers")   # сочетания живут в Studio — без записи в клавиатуру
         self.engine.combos.reload()
         self.store.set(None, "unsynced")
@@ -705,6 +744,7 @@ class App:
         return label, P.document(label, self._current())
 
     def profile_import(self, b):
+        P.check_document(b)
         content = P.validate(b)
         self._check_keymap(content["keymap"], len(content["macros"]))
         name = P.free_name(b.get("name") or "Импорт")
@@ -774,7 +814,9 @@ class App:
                 old = winreg.QueryValueEx(k, "LunacyStudio")[0]
         except OSError:
             return
-        if old != self.autostart_cmd and "main.py" in old:
+        # только мёртвый путь: портативная копия или копия из git не должна перехватывать автозапуск установленной
+        target = re.findall(r'"([^"]+main\.py)"', old)
+        if old != self.autostart_cmd and target and not os.path.isfile(target[0]):
             self.autostart({"enable": True})
             log.info("автозапуск переписан на текущее место программы: %s", self.autostart_cmd)
 
@@ -846,6 +888,8 @@ def make_handler(app):
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")          # страница с токеном не встраивается в чужой сайт
+            self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
             self.end_headers()
             self.wfile.write(data)
 
@@ -930,6 +974,9 @@ def make_handler(app):
             body = self.rfile.read(n) if n else b""
             try:
                 if path == "/api/claude":   # хуки Claude Code: без токена, умеет только мигать подсветкой
+                    # JSON заставляет браузер спросить разрешение (OPTIONS — отказ): чужой сайт сюда не достучится
+                    if self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+                        return self._send(200, {"ok": True, "ignored": True})
                     try:
                         payload = json.loads(body or b"{}")
                     except ValueError:
@@ -950,7 +997,7 @@ def make_handler(app):
             except Busy as e:
                 return self._send(409, {"error": str(e)})
             except Refused as e:
-                return self._send(409, {"error": f"{e}. Если открыта фирменная программа Lunacy, закрой её и повтори"})
+                return self._send(409, {"error": refused_text(e)})
             except KeyError as e:
                 return self._send(400, {"error": f"в запросе нет поля {e}"})
             except (TypeError, AttributeError) as e:
@@ -964,7 +1011,11 @@ def make_handler(app):
     return H
 
 
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False       # на Windows этот флаг разрешил бы второй копии занять тот же порт
+
+
 def serve(app):
-    httpd = ThreadingHTTPServer(("127.0.0.1", PORT), make_handler(app))
+    httpd = Server(("127.0.0.1", PORT), make_handler(app))
     threading.Thread(target=httpd.serve_forever, name="http", daemon=True).start()
     return httpd

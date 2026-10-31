@@ -22,6 +22,15 @@ def save(slot, bgra, name, frames, source, lib=None):
         json.dump(meta, f, ensure_ascii=False)
 
 
+def clear(slot):
+    """Заливка оборвалась: во флеш уже не то, что на миниатюре."""
+    for f in (png_path(slot), os.path.join(SDIR, f"slot{slot}.json")):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+
+
 def meta(slot):
     try:
         with open(os.path.join(SDIR, f"slot{slot}.json"), encoding="utf-8") as f:

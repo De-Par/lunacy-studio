@@ -67,9 +67,13 @@ def last_run():
     return None
 
 
+TESTED_FIRMWARE = ("1.12",)            # на других версиях адреса картинок никто не проверял
+
+
 def status():
     p, w = pack(), last_run()
-    return {"pack": p, "written": w, "matches": bool(p and w and p["sha256"] == w["sha256"]), "seconds": SECONDS}
+    return {"pack": p, "written": w, "matches": bool(p and w and p["sha256"] == w["sha256"]), "seconds": SECONDS,
+            "tested_firmware": list(TESTED_FIRMWARE)}
 
 
 def load():

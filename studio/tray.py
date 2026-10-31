@@ -16,6 +16,8 @@ u32.AppendMenuW.argtypes = [wt.HMENU, wt.UINT, ctypes.c_size_t, wt.LPCWSTR]
 u32.DestroyMenu.argtypes = [wt.HMENU]
 u32.PostMessageW.argtypes = [wt.HWND, wt.UINT, wt.WPARAM, wt.LPARAM]
 u32.LoadImageW.restype = wt.HANDLE
+u32.RegisterWindowMessageW.argtypes = [wt.LPCWSTR]
+u32.RegisterWindowMessageW.restype = wt.UINT
 u32.CreatePopupMenu.restype = wt.HMENU
 k32.GetModuleHandleW.restype = wt.HMODULE
 
@@ -62,6 +64,7 @@ class Tray:
     def __init__(self, icon_path, tip, items):
         """items: [(текст, callback | None для разделителя, checked_fn | None)]"""
         self.items = items
+        self._taskbar_created = 0
         self._proc = WNDPROC(self._wndproc)
         hinst = k32.GetModuleHandleW(None)
         wc = WNDCLASS(); wc.lpfnWndProc = self._proc; wc.hInstance = hinst; wc.lpszClassName = "LunacyStudioTray"
@@ -72,6 +75,7 @@ class Tray:
         self.nid.hWnd = self.hwnd; self.nid.uID = 1; self.nid.uFlags = 0x1 | 0x2 | 0x4
         self.nid.uCallbackMessage = WM_APP_TRAY; self.nid.hIcon = self.hicon; self.nid.szTip = tip
         shell.Shell_NotifyIconW(0, ctypes.byref(self.nid))   # NIM_ADD
+        self._taskbar_created = u32.RegisterWindowMessageW("TaskbarCreated")   # Проводник перезапустился: значок пропал
 
     def notify(self, title, text):
         self.nid.uFlags = 0x10; self.nid.szInfoTitle = title[:63]; self.nid.szInfo = text[:255]; self.nid.dwInfoFlags = 1
@@ -90,6 +94,10 @@ class Tray:
         u32.DestroyMenu(m)
 
     def _wndproc(self, hwnd, msg, wp, lp):
+        if msg == self._taskbar_created:
+            self.nid.uFlags = 0x1 | 0x2 | 0x4
+            shell.Shell_NotifyIconW(0, ctypes.byref(self.nid))
+            return 0
         if msg == WM_APP_TRAY:
             if lp == WM_RBUTTONUP:
                 self._menu()

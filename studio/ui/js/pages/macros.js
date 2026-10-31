@@ -49,6 +49,8 @@ const clampSel = (i) => Math.max(0, Math.min(list().length - 1, i | 0));
 // ================= отрисовка =================
 function render() {
   if (!v) return;
+  // кнопка нажата, но ещё не отпущена (правка поля применяется при потере фокуса): подмена разметки съела бы этот щелчок
+  if (v.pressing) { v.renderLater = true; return; }
   const body = $("#mBody", v.root), ms = list();
   const newBtn = $("[data-a=new]", v.root);
   newBtn.toggleAttribute("disabled", ms.length >= MAX);
@@ -253,14 +255,14 @@ const BUSY = { "ctrl+C": "Копировать", "ctrl+V": "Вставить", "
   "ctrl+W": "Закрыть вкладку", "ctrl+T": "Новая вкладка", "alt+F4": "Закрыть окно", "alt+Tab": "Переключение окон",
   "ctrl+shift+Esc": "Диспетчер задач", "win+D": "Рабочий стол", "win+E": "Проводник", "win+R": "Выполнить", "win+V": "Буфер обмена" };
 const comboText = (mods, hid) => [...MODS.filter(([m]) => mods.includes(m)).map(([, t]) => t), hidName(hid)].join(" + ");
-const triggers = () => store.server.profile.triggers || [];
+const triggers = () => D.triggersView();
 
 function assignHtml() {
   const km = D.keymapView(), here = [];
   for (const layer of ["base", "fn"]) for (const [idx, a] of Object.entries(km[layer] || {})) {
     if (a?.type === "macro" && a.index === v.sel) here.push({ layer, idx: +idx, k: keyByIndex(+idx) });
   }
-  const combos = triggers().map((t, i) => ({ ...t, i })).filter((t) => t.macro === v.sel);
+  const combos = triggers().filter((t) => t.macro === v.sel);
   if (!v.pick) {
     return `<div class="row wrap m-trig">${here.length || combos.length ? `<span class="m-trig-l">Запуск</span>${here.map((t) =>
       `<span class="chip trig"><kbd>${t.layer === "fn" ? "Fn + " : ""}${esc(t.k ? fullName(t.k) : "#" + t.idx)}</kbd>
@@ -327,7 +329,7 @@ async function saveCombo(btn) {
   const p = v.pick, k = keyByIndex(p.key), msg = $("#pickMsg", v.root);
   if (!cur().actions.length) { setMsg(msg, "Макрос пустой — сначала добавь шаги.", "err"); return; }
   if (store.drafts.macros) { setMsg(msg, "Сначала запиши черновик макросов: сочетание проигрывает то, что уже сохранено.", "err"); return; }
-  const rest = triggers().filter((t) => !(t.hid === k.hid && t.mods.join() === p.mods.join()));
+  const rest = (store.server.profile.triggers || []).filter((t) => !(t.hid === k.hid && t.mods.join() === p.mods.join()));
   btn?.classList.add("busy");
   try { await saveTriggers([...rest, { mods: p.mods, hid: k.hid, macro: v.sel }], `«${cur().name || `Макрос ${v.sel + 1}`}» теперь на ${comboText(p.mods, k.hid)}`); v.pick = null; }
   catch (e) { btn?.classList.remove("busy"); setMsg(msg, e.message, "err"); return; }
@@ -335,36 +337,47 @@ async function saveCombo(btn) {
 }
 
 async function uncombo(i) {
-  const t = triggers()[i]; if (!t) return;
-  try { await saveTriggers(triggers().filter((_, j) => j !== i), `${comboText(t.mods, t.hid)} больше не запускает макрос`); }
+  const saved = store.server.profile.triggers || [], t = saved[i]; if (!t) return;
+  try { await saveTriggers(saved.filter((_, j) => j !== i), `${comboText(t.mods, t.hid)} больше не запускает макрос`); }
   catch (e) { toastError(e); }
   render();
 }
 
-async function savePick(btn) {
-  const p = v.pick, msg = $("#pickMsg", v.root);
-  if (!p || p.key == null) return;
+async function savePick() {
+  const p = v.pick, msg = $("#pickMsg", v.root), cur0 = v;
+  if (!p || p.key == null || p.saving) return;
   const block = blockReason();
   if (block) { setMsg(msg, `${block[0]}. ${block[1]}.`, "err"); return; }
   if (!cur().actions.length) { setMsg(msg, "Макрос пустой — сначала добавь шаги.", "err"); return; }
-  D.setKeyAction(p.layer, p.key, { type: "macro", index: v.sel, mode: 1, count: 1 });
-  btn?.classList.add("busy");
+  const was = D.keymapView()[p.layer]?.[p.key] || { type: "default" };
+  p.saving = true;
+  D.setKeyAction(p.layer, p.key, { type: "macro", index: v.sel, mode: 1, count: 1 });   // перерисует страницу
+  $("[data-a=pick-save]", v.root)?.classList.add("busy");
   try {
     // с черновиком макросов — одной операцией вместе с ними; без него — только эта клавиша
     const r = store.drafts.macros ? await D.commitMacros() : await D.commitKeymap((c) => c.layer === p.layer && c.key === p.key);
     const k = keyByIndex(p.key);
     toast(`«${cur().name || `Макрос ${v.sel + 1}`}» теперь на ${p.layer === "fn" ? "Fn + " : ""}${k ? fullName(k) : "клавише"}`, { sub: r?.message || "Записано в клавиатуру" });
-    v.pick = null;
-  } catch (e) { btn?.classList.remove("busy"); setMsg(msg, e.message, "err"); return; }
-  render();
+    if (v === cur0) v.pick = null;
+  } catch (e) {
+    D.setKeyAction(p.layer, p.key, was);                 // не записалось: назначение не должно остаться в черновике
+    if (v !== cur0) { toastError(e); return; }
+    p.saving = false;
+    render();
+    setMsg($("#pickMsg", v.root), e.message, "err");
+    return;
+  }
+  if (v === cur0) render();
 }
 
 async function unassign(layer, idx) {
   const block = blockReason();
   if (block) { toast(block[0], { sub: block[1], kind: "err" }); return; }
   D.setKeyAction(layer, idx, { type: "default" });
+  // есть незаписанные макросы: крестик не должен молча записать всю незаконченную работу
+  if (store.drafts.macros) { toast("Снято в черновике", { sub: "Запишется вместе с макросами", undo: undoThis("keymap") }); return; }
   try {
-    if (store.drafts.macros) await D.commitMacros(); else await D.commitKeymap((c) => c.layer === layer && c.key === idx);
+    await D.commitKeymap((c) => c.layer === layer && c.key === idx);
     const k = keyByIndex(idx);
     toast(`${layer === "fn" ? "Fn + " : ""}${k ? fullName(k) : "Клавиша"} вернулась к заводскому действию`);
   } catch (e) { toastError(e); }
@@ -410,14 +423,18 @@ function drawTimeline() {
       s += `<line class="tick" x1="${px}" x2="${px}" y1="${AX}" y2="${AX + 5}"/><text class="lbl" x="${px}" y="${AX + 17}">${x ? fmt.ms(x) : "0"}</text>`;
     }
   } else if (evs.length) s += `<text class="lbl" x="${W / 2}" y="${AX + 17}">без пауз — всё сразу</text>`;
-  const LANES = [14, 29, 44, 59], lanes = [null, null, null, null], open = new Map();
+  const LANES = [14, 29, 44, 59], lanes = [null, null, null, null], open = new Map(), labelEnd = [0, 0, 0, 0];
   for (const e of evs) {
     const x = X(e), isDown = e.k === "down" || e.k === "mdown", key = (e.k[0] === "m" ? "m" : "k") + e.val;
     if (isDown) {
       let li = lanes.indexOf(null); if (li < 0) li = 3;
       lanes[li] = key; open.set(key, { x, li });
       s += `<circle class="${e.k === "mdown" ? "ev-mouse" : "ev-down"}" cx="${x}" cy="${LANES[li]}" r="3.4"/>`;
-      s += `<text class="evl" x="${x + 6}" y="${LANES[li] + 3.4}" text-anchor="start">${esc(e.k === "mdown" ? "клик" : shortName(e.val))}</text>`;
+      const label = e.k === "mdown" ? "клик" : shortName(e.val);
+      if (x >= labelEnd[li]) {                            // плотный набор: подпись только там, где она не наедет на соседнюю
+        s += `<text class="evl" x="${x + 6}" y="${LANES[li] + 3.4}" text-anchor="start">${esc(label)}</text>`;
+        labelEnd[li] = x + 12 + label.length * 7;
+      }
     } else {
       const o = open.get(key);
       if (o) {
@@ -488,6 +505,8 @@ function bind(root) {
     if (v.pick && v.capture == null && e.type === "keydown" && !e.repeat && !document.querySelector("dialog[open]")
         && !e.target.closest?.("input, textarea, select")) {
       if (e.key === "Escape") { v.pick = null; render(); return; }
+      if (e.code === "Tab") return;                       // Tab ведёт фокус, Enter и пробел нажимают кнопку в фокусе
+      if ((e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") && e.target.closest?.("button, a")) return;
       const hid = CODE_HID[e.code];
       e.preventDefault(); e.stopImmediatePropagation();
       if (isModifierHid(hid)) return;                     // ждём основную клавишу: Ctrl, Shift… только зажаты
@@ -505,13 +524,21 @@ function bind(root) {
     setCaptured(hid);
   };
   const cancelCapture = (e) => { if (v?.capture != null && !e.target.closest("[data-cap]")) { v.capture = null; render(); } };
+  const press = () => { if (v) v.pressing = true; };
+  const release = () => { if (!v) return; v.pressing = false; setTimeout(() => { if (v?.renderLater) { v.renderLater = false; render(); } }, 0); };
   const onBlur = () => { if (v?.rec?.phase === "on") { stopRec(); toast("Запись остановлена: окно потеряло фокус", { sub: "Записанное сохранено в черновике" }); } };
   window.addEventListener("keydown", onWinKey, true);
   window.addEventListener("keyup", onWinKey, true);
   window.addEventListener("blur", onBlur);
+  window.addEventListener("pointerdown", press, true);
+  window.addEventListener("pointerup", release, true);
+  window.addEventListener("pointercancel", release, true);
   document.addEventListener("pointerdown", cancelCapture, true);
   return () => {
     offs.forEach((f) => f());
+    window.removeEventListener("pointerdown", press, true);
+    window.removeEventListener("pointerup", release, true);
+    window.removeEventListener("pointercancel", release, true);
     window.removeEventListener("keydown", onWinKey, true);
     window.removeEventListener("keyup", onWinKey, true);
     window.removeEventListener("blur", onBlur);
@@ -554,15 +581,16 @@ async function action(a, btn) {
     case "dup": {
       if (list().length >= MAX) return;
       const i = v.sel;
-      D.updateMacros((d) => { const { _o, ...copy } = structuredClone(d[i]); d.splice(i + 1, 0, { ...copy, name: `${d[i].name} (копия)`.slice(0, 40) }); });
-      selectMacro(i + 1);
+      // копия — в конец: номера остальных не сдвигаются, клавиши и сочетания остаются на своих макросах
+      D.updateMacros((d) => { const { _o, ...copy } = structuredClone(d[i]); d.push({ ...copy, name: `${d[i].name} (копия)`.slice(0, 40) }); });
+      selectMacro(list().length - 1);
       return toast("Макрос продублирован", { undo: undoThis("macros") });
     }
     case "del": return deleteMacro();
     case "assign": if (!m.actions.length) { toast("Макрос пустой — сначала добавь шаги", { kind: "err" }); return; }
       v.pick = v.pick ? null : { layer: "base", key: null, mods: [] }; return render();
     case "pick-cancel": v.pick = null; return render();
-    case "pick-save": return savePick(btn);
+    case "pick-save": return savePick();
     case "combo-save": return saveCombo(btn);
   }
 }

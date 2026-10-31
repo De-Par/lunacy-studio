@@ -29,11 +29,15 @@ def state_for(payload):
 
 
 def _ours(h):
-    return isinstance(h, dict) and any(isinstance(a, str) and MARK in a for a in h.get("args") or [])
+    args = h.get("args") if isinstance(h, dict) else None
+    return isinstance(args, list) and any(isinstance(a, str) and MARK in a for a in args)
 
 
 def _has_ours(groups):
-    return any(_ours(h) for g in groups or [] if isinstance(g, dict) for h in g.get("hooks") or [])
+    """Файл чужой программы: значения не того типа считаем «наших хуков нет», а не ошибкой."""
+    if not isinstance(groups, list):
+        return False
+    return any(_ours(h) for g in groups if isinstance(g, dict) and isinstance(g.get("hooks"), list) for h in g["hooks"])
 
 
 def _read(path):
@@ -80,7 +84,7 @@ def status(path=PATH):
     try:
         data, _ = _read(path)
         hooks, error = data.get("hooks") or {}, None
-    except ValueError as e:
+    except (ValueError, OSError) as e:
         hooks, error = {}, str(e)
     present = [e for e in EVENTS if _has_ours(hooks.get(e))]
     preview = {"hooks": {e: [{"hooks": [HANDLER]}] for e in EVENTS if e not in present}}

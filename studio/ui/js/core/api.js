@@ -26,7 +26,7 @@ async function request(path, opt) {
     if (text === "нет такого метода") text = ""; // старый сервис: ниже подскажем перезапустить
     if (text) text = text.charAt(0).toUpperCase() + text.slice(1);
     if (r.status === 503) throw new ApiError(`${text || "Клавиатура не отвечает"}. Проверь кабель (ползунок в центре) и повтори.`, 503);
-    if (r.status === 403) throw new ApiError("Сервис перезапускался, страница устарела. Обнови её (F5).", 403);
+    if (r.status === 403) throw new ApiError("Сервис перезапускался, страница устарела. Обнови её (Ctrl + R).", 403);
     if ((r.status === 404 && !text) || body?.error === "нет такого метода") throw new ApiError("Эта функция появится после обновления сервиса. Перезапусти Lunacy Studio.", 404);
     throw new ApiError(text || `Ошибка сервиса (${r.status}).`, r.status);
   }

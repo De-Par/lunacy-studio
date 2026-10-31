@@ -38,7 +38,10 @@ static class Launcher
         try
         {
             Process p = Process.Start(psi);
-            if (Array.IndexOf(args, "--quit") >= 0) p.WaitForExit(15000);   // установщик ждёт, пока Studio закроется
+            if (Array.IndexOf(args, "--quit") >= 0 || Array.IndexOf(args, "--uninstall") >= 0)
+            {
+                if (p.WaitForExit(15000)) return p.ExitCode;   // установщик ждёт, пока Studio закроется, и видит отказ
+            }
         }
         catch (Exception e)
         {

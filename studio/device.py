@@ -68,6 +68,15 @@ class DeviceManager:
                 with self.lock:
                     if self.kb is None:
                         self._open()
+            elif self.kb.wireless and Keyboard.cable_present():
+                # работали через ресивер и подключили кабель: экран заливается только по нему, переходим сами
+                if self.lock.acquire(timeout=1):
+                    try:
+                        if self.kb is not None and self.kb.wireless:
+                            self._drop("подключён кабель, переходим на него")
+                            self._open()
+                    finally:
+                        self.lock.release()
             elif not Keyboard.present():
                 # кабель выдернули в простое: ввод-вывода не было, и без этой проверки мы бы думали, что связь есть
                 if self.lock.acquire(timeout=1):
@@ -96,7 +105,7 @@ class DeviceManager:
                 raise                         # клавиатура ответила отказом: связь жива, устройство не закрываем
             except (NoAck, OSError) as e:
                 self._drop(e)
-                raise Offline(f"клавиатура не ответила: {e}")
+                raise Offline("клавиатура не ответила. Проверь кабель и повтори")
             finally:
                 self.busy = None
         finally:

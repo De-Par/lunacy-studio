@@ -3,7 +3,7 @@
 // рядом клавиатура с переназначенными клавишами. Ниже плитки: печать за час, нагрузка за 5 минут, макросы,
 // подсветка, экран, фокус-таймер, Claude Code, активная программа, профили. Каждая плитка ведёт в свой раздел.
 // Данные: /api/status (раз в секунду, уже опрашивает каркас), /api/stats?history=1 (раз в 2 с), /api/library.
-import { $, $$, esc, on, fmt } from "../core/dom.js";
+import { $, $$, esc, h, on, fmt, keepFocus } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { store, on as subscribe } from "../core/store.js";
 import { get, post } from "../core/api.js";
@@ -139,7 +139,6 @@ function renderKb() {
 }
 
 // ---------- плитки ----------
-const sig = new Map();
 function tile(id, go, title, ic, body) {
   return `<article class="panel ov-tile ov-link" data-tile="${id}" data-go="${go}" tabindex="0" aria-label="${esc(title)} — открыть раздел">
     <div class="ov-tile-h">${icon(ic)}<h3>${title}</h3><span class="ov-more">${icon("right")}</span></div>${body}</article>`;
@@ -147,11 +146,16 @@ function tile(id, go, title, ic, body) {
 
 function renderTiles() {
   const box = $("#ovTiles", v.root); if (!box) return;
-  const html = [typingTile(), loadTile(), macrosTile(), lightTile(), screenTile(), timerTile(), claudeTile(), appTile(), profileTile()].join("");
-  if (sig.get(box) === html) return;
-  // не перерисовывать под курсором: подсказка графика живёт внутри плитки
-  if (box.querySelector(".spark.hovering")) return;
-  sig.set(box, html); box.innerHTML = html;
+  const parts = [typingTile(), loadTile(), macrosTile(), lightTile(), screenTile(), timerTile(), claudeTile(), appTile(), profileTile()];
+  // поштучно и только изменившееся: иначе раз в секунду слетал бы фокус и терялся щелчок по кнопке в плитке
+  parts.forEach((html, i) => {
+    const el = box.children[i];
+    if (el?._html === html) return;
+    const n = h(html); n._html = html;
+    if (!el) { box.append(n); return; }
+    if (el.matches(":active") || el.querySelector(".spark.hovering")) return;   // нажатие и подсказка графика живут внутри плитки
+    keepFocus(box, () => el.replaceWith(n));
+  });
 }
 
 function typingTile() {

@@ -245,6 +245,8 @@ function renderTab(body, k, a, tab) {
     let lone = null; // модификатор, нажатый один: назначаем на отпускание, иначе Shift+Tab и Ctrl+Z переназначали бы клавишу
     capture.addEventListener("keydown", (e) => {
       if (e.key === "Tab") return; // Tab и Shift+Tab — навигация
+      // Ctrl+S и Ctrl+Z при захвате одной клавиши — общие команды, а не назначение (в «Сочетании» это законный выбор)
+      if (!combo && (e.ctrlKey || e.metaKey)) { lone = null; return; }
       e.preventDefault(); e.stopPropagation();
       const hid = CODE_HID[e.code];
       if (hid == null) { setMsg($("#kMsg", v.root), "Эту клавишу браузер не распознал — выбери её из списка.", "err"); return; }

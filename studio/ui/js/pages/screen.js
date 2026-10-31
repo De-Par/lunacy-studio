@@ -1,5 +1,5 @@
 // Раздел «Экран»: превью экранчика 240×135 в рамке, режим показа и слот; источник — файл, узор, рисунок или готовый фон; правка и заливка.
-import { $, $$, esc, on, fmt, hex, rgb, reduceMotion } from "../core/dom.js";
+import { $, $$, esc, on, fmt, hex, rgb, reduceMotion, keepFocus } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { store, on as subscribe, blockReason } from "../core/store.js";
 import { get, post, postRaw, humanError } from "../core/api.js";
@@ -130,6 +130,9 @@ export default {
     };
   },
 
+  // несохранённая работа в редакторе живёт только на этой странице
+  leaveWarning() { return v?.src && workKey() !== v.cleanKey ? "Правки и рисунок на экранчике ещё не залиты и не сохранены в «Мои видео» — они пропадут." : null; },
+
   onServer() {
     if (!v) return;
     if (!v.sending && !isRunningUpload()) v.slot = scr().slot === 1 ? 1 : 2;
@@ -138,6 +141,11 @@ export default {
 };
 
 // ---------- данные ----------
+const workKey = () => JSON.stringify(v.e) + (v.paint.used ? `|${v.paint.hist.length + 1}` : "");
+async function okToReplace() {
+  if (!v.src || workKey() === v.cleanKey) return true;
+  return confirmDialog({ title: "Заменить текущую работу?", body: "Правки и рисунок ещё не залиты и не сохранены в «Мои видео» — они пропадут.", confirm: "Заменить", cancel: "Оставить", danger: true });
+}
 const scr = () => store.server.profile.screen;
 const slotInfo = (n) => store.server.slots?.[String(n)] || null;
 const connected = () => (store.status ? !!store.status.connected : !!store.server.connected);
@@ -235,7 +243,7 @@ function renderCaption(job) {
     const guess = isGfx(job) ? gfx()?.seconds || 280 : v.frames * SEC_PER_FRAME;
     const left = job.progress > 0 && job.total ? el * (job.total - job.progress) / job.progress : Math.max(1, guess - el);
     const html = `<span class="pct num">${pct}%</span><span>${esc(job.name)}<br><span class="muted">осталось ≈ ${esc(fmt.left(left))} · отмены нет</span></span>`;
-    if (cap.innerHTML !== html) cap.innerHTML = html;
+    if (cap._html !== html) { cap.innerHTML = html; cap._html = html; }
     say(`${job.name}: ${Math.floor(pct / 25) * 25}%`);
     return;
   }
@@ -246,16 +254,16 @@ function renderCaption(job) {
   const g = gfx();
   if (src) {   // редактор: прогресс подготовки кадров не зачитываем каждый раз — только имя превью
     const html = editorCaption(clock);
-    if (cap.innerHTML !== html) cap.innerHTML = html;
+    if (cap._html !== html) { keepFocus(cap, () => { cap.innerHTML = html; }); cap._html = html; }
     say(`Превью: ${src.name}`);
     return;
   }
   const html = liveNums
-      ? `<span class="tag ${connected() && sl?.shown ? "ok" : ""}">Живые числа</span><span>${!connected() ? "Клавиатура не подключена" : sl?.error ? `Фон не сменился: ${esc(sl.error)}` : sl?.shown ? "Обновляются раз в секунду" : "Жду первых чисел…"}<br><span class="muted">год — GPU %, день — RAM ГБ, часы — VRAM ГБ, минуты — CPU % (до 79), секунды — пульс</span></span>`
+      ? `<span class="tag ${connected() && sl?.shown ? "ok" : ""}">Живые числа</span><span>${!connected() ? "Клавиатура не подключена" : sl?.error ? `Фон не сменился: ${esc(sl.error)}` : sl?.shown ? "Обновляются раз в секунду" : "Жду первых чисел…"}<br><span class="muted">год — GPU %, день — RAM ГБ, часы — VRAM ГБ, минуты — CPU % (до 79), секунды — пульс. Пока Studio закрыта, на экране стоят последние числа</span></span>`
     : clock
       ? `<span class="tag ${connected() ? "ok" : ""}">Часы</span><span>${connected() ? "Экран статуса, один на оба слота" : "Клавиатура не подключена"}<br><span class="muted">${g?.matches ? "фон и значки — залитый набор графики" : "фон и значки — набор графики, в клавиатуре может быть другой"} · дата и время нарисованы примерно</span></span>`
       : `<span class="tag ${live ? "ok" : ""}">Слот ${v.slot}</span><span>${live ? "Сейчас на клавиатуре" : connected() ? "Не показывается — выбери слот, чтобы показать" : "Клавиатура не подключена"}<br><span class="muted">режим «анимация»</span></span>`;
-  if (cap.innerHTML !== html) { cap.innerHTML = html; say(cap.textContent); }
+  if (cap._html !== html) { cap.innerHTML = html; cap._html = html; say(cap.textContent); }
 }
 function say(text) { const el = v && $("#eyeLive", v.root); if (el && el.textContent !== text) el.textContent = text; }
 
@@ -391,7 +399,7 @@ function renderSource() {
           ${patRange("pframes", "Кадров", 12, 69, 1, v.pat.frames, "")}
           ${patRange("pdensity", "Плотность", 0, 100, 5, Math.round(v.pat.density * 100), "%")}
         </div>
-        <p class="note">${v.pat.id ? "Узор уже в превью: меняй палитру и параметры — экран обновится. Текст, цвет и рисунок поверх — в «Правке» справа." : "Выбери узор — он сразу появится на экране. Петля бесшовная: последний кадр переходит в первый без рывка."}</p>
+        <p class="note">${v.pat.id ? "Узор уже в превью: меняй палитру и параметры — экран обновится. Текст, цвет и рисунок поверх — в «Правке»." : "Выбери узор — он сразу появится на экране. Петля бесшовная: последний кадр переходит в первый без рывка."}</p>
       </div>${back}</div>`;
     $$(".pat", body).forEach((b) => v.thumbs.push(PT.thumb($("canvas", b), b.dataset.pat, P)));
     return;
@@ -426,6 +434,7 @@ function syncPatternUi() {
 }
 
 async function takeCanvas(color) {
+  if (!(await okToReplace())) return;
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const g = cv.getContext("2d"); g.fillStyle = color; g.fillRect(0, 0, W, H);
   const cur = v, src = await ED.fromCanvas(cv, "Холст");
@@ -447,7 +456,7 @@ function blankPicker() {
 function drawBlankMinis() { $$(".cstyle", v.root).forEach((b) => drawCard($("canvas", b), { style: b.dataset.style, l1: "", l2: "" })); }
 
 async function takeFile(f) {
-  if (!f || !v) return;
+  if (!f || !v || !(await okToReplace())) return;
   const msg = $("#srcMsg", v.root), cur = v;
   setMsg(msg, ED.kindOf(f) === "video" ? "Открываю видео…" : "Открываю файл…", "info");
   try {
@@ -459,7 +468,7 @@ async function takeFile(f) {
 }
 
 async function takeBg(id) {
-  const b = v.bgs?.find((x) => x.id === id); if (!b) return;
+  const b = v.bgs?.find((x) => x.id === id); if (!b || !(await okToReplace())) return;
   const msg = $("#srcMsg", v.root), cur = v;
   try {
     const r = await fetch(b.url);                    // не img.decode(): в фоновой вкладке Chrome его откладывает
@@ -473,6 +482,7 @@ async function takeBg(id) {
 }
 
 async function takeBlank(style) {
+  if (!(await okToReplace())) return;
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   drawCard(cv, { style, l1: "", l2: "" });
   const cur = v, src = await ED.fromCanvas(cv, `Карточка «${STYLES.find((s) => s.id === style)?.label || style}»`);
@@ -485,11 +495,12 @@ async function takeBlank(style) {
 function setSource(src, origin) {
   stopPlay();
   v.src?.close(); v.strip?.forEach((b) => b.close()); v.strip = null;
-  // новый источник — чистый слой рисунка; смена палитры или параметров узора рисунок не трогает
-  if (!(origin === "pattern" && v.origin === "pattern" && v.src?.pattern?.id === src.pattern?.id)) { v.paint.used = false; v.paint.hist = []; v.paint.cv?.getContext("2d").clearRect(0, 0, W, H); }
+  // новый источник — чистый слой рисунка; смена узора, его палитры или параметров рисунок не трогает
+  if (!(origin === "pattern" && v.origin === "pattern")) { v.paint.used = false; v.paint.hist = []; v.paint.cv?.getContext("2d").clearRect(0, 0, W, H); }
   v.src = src; v.origin = origin;
   v.e = ED.initFor(src, v.e);
   if (origin === "card" && !v.e.text.s) v.e.text = { ...v.e.text, pos: "center", size: "L", style: "light", band: false };
+  v.cleanKey = workKey();
   v.play.i = 0; v.preview = true;
   if (origin === "pattern" && v.srcTab === "patterns" && $(".pat-grid", v.root)) syncPatternUi(); else renderSource();
   renderEditor();
@@ -586,7 +597,7 @@ const PANES = {
       ${rangeField("satur", "Насыщенность", -100, 100, 5, e.satur)}
       ${rangeField("sharp", "Резкость", 0, 100, 5, e.sharp)}
       <label class="check"><input type="checkbox" id="edDither" ${e.dither ? "checked" : ""}> Сглаживать полосы</label>
-      <p class="note">Экран показывает 65 тысяч цветов, и плавные переходы — небо, тени — без сглаживания идут ступеньками. На экране слева видно ровно то, что покажет клавиатура.</p>
+      <p class="note">Экран показывает 65 тысяч цветов, и плавные переходы — небо, тени — без сглаживания идут ступеньками. На экранчике в рамке видно ровно то, что покажет клавиатура.</p>
       <div><button class="btn quiet small" data-a="colorReset">${icon("reset")}Сбросить цвет</button></div>
     </div>`;
   },
@@ -610,7 +621,7 @@ const PANES = {
         <label class="sw custom" data-tip="Свой цвет"><input type="color" id="pColor" value="${P.color}" aria-label="Свой цвет кисти"><i style="--c:${P.color}"></i></label></div></div>
       <div class="row wrap"><button class="btn small" data-a="p-undo" ${P.hist.length ? "" : "disabled"}>${icon("undo")}Отменить</button>
         <button class="btn small quiet" data-a="p-clear" ${P.used ? "" : "disabled"}>${icon("trash")}Очистить рисунок</button></div>
-      <p class="note">Рисуй прямо на экране слева: рисунок ложится поверх каждого кадра — дорисуй узор, видео или фон. Правая кнопка мыши — ластик.</p>
+      <p class="note">Рисуй прямо на экранчике в рамке: рисунок ложится поверх каждого кадра — дорисуй узор, видео или фон. Правая кнопка мыши — ластик.</p>
     </div>`;
   }
 };
@@ -814,14 +825,17 @@ function bindLcd() {
       if (e.button !== 0) return;
       drag = { x: e.clientX, y: e.clientY }; lcd.setPointerCapture(e.pointerId); lcd.classList.add("grabbing");
     }),
-    on(lcd, "pointermove", "canvas", (e) => {
-      if (!drag) return;
-      if (drag.paint) { const p = at(e); paintLine(drag.last, p, drag.erase); drag.last = p; rerender(400, true); return; }
-      const k = W / lcd.getBoundingClientRect().width;
-      nudge((e.clientX - drag.x) * k, (e.clientY - drag.y) * k);
-      drag = { x: e.clientX, y: e.clientY };
-    }),
   );
+  // прямо на рамке, без делегирования: после setPointerCapture у события цель — сама рамка, а не холст
+  const move = (e) => {
+    if (!drag) return;
+    if (drag.paint) { const p = at(e); paintLine(drag.last, p, drag.erase); drag.last = p; rerender(400, true); return; }
+    const k = W / lcd.getBoundingClientRect().width;
+    nudge((e.clientX - drag.x) * k, (e.clientY - drag.y) * k);
+    drag = { x: e.clientX, y: e.clientY };
+  };
+  lcd.addEventListener("pointermove", move);
+  v.offs.push(() => lcd.removeEventListener("pointermove", move));
   const up = () => { if (drag?.paint) { renderEditor(); rerender(0); } drag = null; lcd.classList.remove("grabbing"); };
   const noMenu = (e) => { if (editing() && v.etab === "paint") e.preventDefault(); };
   lcd.addEventListener("contextmenu", noMenu); v.offs.push(() => lcd.removeEventListener("contextmenu", noMenu));
@@ -1037,6 +1051,7 @@ function upState() {
   if (v.gfxSending) return { why: "Сейчас запускается запись графики экрана. Заливка станет доступна, когда она закончится." };
   if (job?.status === "running") return isUpload(job) ? { busy: "job" } : { why: `Сейчас идёт «${job.name}». Заливка станет доступна, когда она закончится.` };
   if (!connected()) return { why: "Клавиатура не подключена: превью работает, а заливать некуда. Подключи кабель, ползунок в центр." };
+  if (wireless()) return { why: "Экран заливается только по кабелю: через ресивер 2.4G и Bluetooth его не настроить. Сохранить в «Мои видео» можно и сейчас." };
   if (!v.src) return { why: "Открой видео, GIF или картинку — или начни с готового фона." };
   return { ok: true, src: source() };
 }
@@ -1098,6 +1113,7 @@ async function upload() {
     });
     if (res?.note) toast("Заливаю, но есть нюанс", { sub: res.note.charAt(0).toUpperCase() + res.note.slice(1), kind: "err" });
     if (v !== cur) return; // ушли с «Экрана» — итог покажет каркас тостом
+    v.cleanKey = workKey();                               // кадры уже в «Моих видео»
     v.job = { name: `Заливка «${name}» в слот ${slot}`, status: "running", progress: 0, total: 0, started: Date.now() / 1000 };
     v.sending = false;
     progress(v.job);
@@ -1199,6 +1215,7 @@ function libHoverStop() {
 
 // источник редактора из кадров библиотеки: правь поверх (текст, рисунок, цвет) и заливай заново
 async function libEdit(id) {
+  if (!(await okToReplace())) return;
   const m = v.lib.items.find((x) => x.id === id), msg = $("#libMsg", v.root);
   try {
     const frames = await libFrames(m);
@@ -1219,7 +1236,7 @@ async function libEdit(id) {
         close() { cache.forEach((p) => p.then((b) => b.close(), () => {})); cache.clear(); } };
     }
     setSource(src, "library");
-    setMsg(msg, `«${m.name}» открыто в редакторе — правь справа и заливай`, "ok");
+    setMsg(msg, `«${m.name}» открыто в редакторе — правь и заливай`, "ok");
     $(".s-studio", v.root)?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
   } catch (e) { setMsg(msg, e.message, "err"); }
 }
@@ -1257,6 +1274,7 @@ async function libSave() {
       "X-Delays": frames.map((f) => f.delay).join(","), "X-Filename": encodeURIComponent(v.src.name), "X-Source": v.origin || "file",
     });
     toast(r.message, { sub: "Переключиться на него — кнопка «На клавиатуру» в «Моих видео»" });
+    if (v) v.cleanKey = workKey();
     await loadLib();
   } catch (e) { setMsg(msg, e.message, "err"); }
   btn?.classList.remove("busy");
@@ -1294,7 +1312,7 @@ function bindLib() {
     }),
     on(box, "focusout", "[data-libname]", (e, el) => { if (v.lib.renaming === el.dataset.libname) libRename(el.dataset.libname, el.value); }),
     on(box, "pointerover", ".lib-card", (e, el) => { if (v.lib.hover?.card !== el) libHover(el); }),
-    on(box, "pointerleave", ".lib-card", () => libHoverStop()),
+    on(box, "pointerleave", ".lib-card", (e, el) => { if (!el.contains(e.relatedTarget)) libHoverStop(); }, true),
   );
   $("#libSave", v.root).onclick = libSave;
 }
@@ -1350,7 +1368,7 @@ async function gfxWrite() {
   const s = gfxUpState();
   if (s.busy) return;
   if (!s.ok) { setMsg(msg, s.why, "err"); return; }
-  const g = gfx(), cur = v;
+  const g = gfx(), cur = v, fw = store.server.device?.firmware, known = (g.tested_firmware || []).includes(fw);
   const ok = await confirmDialog({
     title: "Стереть графику экрана и залить набор?", danger: true, confirm: "Стереть и залить",
     body: "Запись сотрёт то, что сейчас во флеш клавиатуры с адреса 0 до 0x740000: фон экрана статуса, значки, анимации поиска. Вернуть заводскую графику нечем — её копии нет. Картинки в слотах 1 и 2 не затрагиваются.",
@@ -1359,13 +1377,14 @@ async function gfxWrite() {
       `Займёт около ${Math.round((g.seconds || 280) / 60)} минут, прервать нельзя. Не отключай кабель: оборванная запись оставит значки недописанными.`,
       "Пока идёт запись, остальные настройки клавиатуры недоступны.",
       `Набор собран ${fmt.dateTime(g.pack.built_at)}, ${g.pack.blocks} блоков по 4 КБ, SHA-256 ${g.pack.sha256.slice(0, 8)}…`,
+      ...(known ? [] : [`Набор проверен только на прошивке ${(g.tested_firmware || []).join(", ")}, а у этой клавиатуры ${fw || "версия неизвестна"}. На другой прошивке значки могут лечь не на свои места.`]),
     ],
   });
   if (!ok || v !== cur) return;
   v.gfxSending = true; v.gfxWait = Date.now() / 1000;
   setMsg(msg, "", ""); renderGfx(); renderUpload(); renderShow();
   try {
-    await post("/api/screen/graphics/write", { sha256: g.pack.sha256 });
+    await post("/api/screen/graphics/write", { sha256: g.pack.sha256, any_firmware: !known });
     if (v !== cur) return;
     v.job = { name: "Запись графики экрана", kind: "gfx", status: "running", progress: 0, total: g.pack.blocks, started: Date.now() / 1000 };
     v.gfxSending = false;

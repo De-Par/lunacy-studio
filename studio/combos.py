@@ -120,9 +120,12 @@ class Combos:
     def reload(self):
         table = {}
         for t in self.store.get("triggers") or []:
-            vk = K.HID_TO_VK.get(t["hid"])
-            if vk is not None:
-                table[(frozenset(t["mods"]), vk)] = t["macro"]
+            try:
+                vk = K.HID_TO_VK.get(t["hid"])
+                if vk is not None:
+                    table[(frozenset(t["mods"]), vk)] = t["macro"]
+            except (TypeError, KeyError):
+                log.warning("сочетание пропущено, запись испорчена: %r", t)
         self.table = table
 
     def on_key(self, vk, mods):

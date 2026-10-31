@@ -58,6 +58,7 @@ def save(name, source, body, delays):
                 "loop_ms": sum(delays), "created": datetime.datetime.now().isoformat(timespec="seconds")}
         with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False)
+        shutil.rmtree(d, ignore_errors=True)   # остаток без meta.json: прежнее удаление не дошло до конца (файл был занят)
         os.replace(tmp, d)
         return meta, True
 

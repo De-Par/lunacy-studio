@@ -105,8 +105,16 @@ class Store:
             d = self.data
             for p in path[:-1]:
                 d = d[p]
+            had, old = path[-1] in d, d.get(path[-1])
             d[path[-1]] = value
-            self.save()
+            try:
+                self.save()
+            except Exception:
+                if had:
+                    d[path[-1]] = old
+                else:
+                    del d[path[-1]]
+                raise
 
     def save(self):
         """Атомарно и надёжно: новый файл целиком на диске (fsync) → копия прежнего в .bak → подмена.

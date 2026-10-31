@@ -7,9 +7,9 @@
 Установка — только по кнопке: качаем LunacyStudio-Setup-<версия>.exe во временную папку, сверяем SHA-256 со строкой
 из SHA256SUMS.txt того же выпуска, закрываем Studio и запускаем установщик тихо (/VERYSILENT /UPDATE=1); он ставит
 файлы поверх и сам запускает новую версию. Профиль и данные в %APPDATA%\\LunacyStudio не трогаются.
-Запуск из исходников (git) не обновляется: там правильный путь — git pull.
+Портативная копия и запуск из исходников сами не обновляются: первая только подсказывает, вторая — git pull.
 """
-import hashlib, json, logging, os, re, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import hashlib, json, logging, os, re, shutil, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
 from .version import VERSION, REPO
 
@@ -58,9 +58,14 @@ class Updater:
     def status(self):
         return {**self.state, "auto": self.auto()}
 
+    def busy(self):
+        """Пока качаем и ставим, новую длинную запись начинать нельзя: Studio вот-вот закроется."""
+        return self.state["status"] in ("downloading", "installing")
+
     # ---- проверка ----
     def _loop(self):
         time.sleep(FIRST)
+        shutil.rmtree(os.path.join(tempfile.gettempdir(), "LunacyStudio-update"), ignore_errors=True)   # прошлый установщик
         while True:
             if self.auto():
                 try:
@@ -83,25 +88,31 @@ class Updater:
             sums = assets.get("SHA256SUMS.txt")
             newer = bool(latest and latest > parse(VERSION) and setup and sums)
             self._release = {"setup": setup, "sums": sums} if newer else None
-            self.state.update(latest=rel.get("tag_name", "").lstrip("v") or None, available=newer, url=rel.get("html_url"),
+            self.state.update(latest=(rel.get("tag_name") or "").lstrip("v") or None, available=newer, url=rel.get("html_url"),
                               notes=(rel.get("body") or "")[:6000], published=rel.get("published_at"),
-                              status="idle", checked_at=time.strftime("%Y-%m-%dT%H:%M:%S"))
+                              checked_at=time.strftime("%Y-%m-%dT%H:%M:%S"))
+            self._checked()
         except Exception as e:
             if isinstance(e, urllib.error.HTTPError):
                 why = {404: "на GitHub ещё нет выпусков", 403: "GitHub временно ограничил запросы — попробуй через час"}.get(e.code, f"GitHub ответил {e.code}")
             elif isinstance(e, (OSError, urllib.error.URLError)):
                 why = "нет связи с GitHub — проверь интернет"
             else:
-                why = str(e)
-            self.state.update(status="idle", error=f"не удалось проверить обновления: {why}",
-                              checked_at=time.strftime("%Y-%m-%dT%H:%M:%S"))
+                why = "GitHub вернул неожиданный ответ — попробуй позже"
+            self.state.update(error=f"не удалось проверить обновления: {why}", checked_at=time.strftime("%Y-%m-%dT%H:%M:%S"))
+            self._checked()
             raise RuntimeError(self.state["error"]) from e
         return self.status()
+
+    def _checked(self):
+        with self._lock:                                     # пока шла проверка, могли нажать «Обновить»
+            if self.state["status"] == "checking":
+                self.state["status"] = "idle"
 
     # ---- установка ----
     def install(self, busy=None):
         if not self.state["installed"]:
-            raise ValueError("Studio запущена из исходников — обнови её через git pull. Автообновление ставит только установленную программу")
+            raise ValueError("Сама обновляется только установленная программа. Портативную версию скачай заново со страницы выпуска, копию из исходников обнови через git pull")
         if busy:
             raise ValueError(f"сейчас идёт «{busy}» — обнови, когда она закончится")
         with self._lock:
@@ -140,10 +151,21 @@ class Updater:
             log.info("обновление %s → %s: запускаю установщик", VERSION, self.state["latest"])
             # пауза, чтобы Studio успела закрыться и отпустить файлы; окно консоли не показываем
             flags = 0x08000000 | 0x00000008          # CREATE_NO_WINDOW | DETACHED_PROCESS
-            subprocess.Popen(f'cmd /c ping -n 3 127.0.0.1 >nul & start "" "{path}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1',
+            root = os.path.dirname(os.path.dirname(os.path.abspath(sys.executable)))
+            setup_log = os.path.join(os.environ.get("APPDATA", folder), "LunacyStudio", "update.log")
+            # установщик не сработал (антивирус, файл занят) — поднимаем прежнюю версию, а не исчезаем молча
+            subprocess.Popen(f'cmd /c ping -n 3 127.0.0.1 >nul & start "" /wait "{path}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 "/LOG={setup_log}"'
+                             f' & if errorlevel 1 start "" "{os.path.join(root, "LunacyStudio.exe")}" --no-browser',
                              creationflags=flags, close_fds=True)
             threading.Timer(0.8, self.on_quit).start()
         except Exception as e:
             log.exception("обновление")
-            why = "связь с GitHub оборвалась — попробуй ещё раз" if isinstance(e, (OSError, urllib.error.URLError)) else str(e)
+            if isinstance(e, (urllib.error.URLError, ConnectionError, TimeoutError)):
+                why = "связь с GitHub оборвалась — попробуй ещё раз"
+            elif isinstance(e, OSError):
+                why = f"не удалось сохранить установщик ({e.strerror or e}) — проверь место на диске"
+            elif isinstance(e, RuntimeError):
+                why = str(e)
+            else:
+                why = "GitHub вернул неожиданный ответ — попробуй позже"
             self.state.update(status="error", error=why)

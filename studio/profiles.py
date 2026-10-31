@@ -82,10 +82,13 @@ def validate(p):
     for k, hi in (("colorful", 1), ("brightness", 5), ("speed", 5), ("direction", 1), ("user_brightness", 5)):
         l[k] = _int(l[k], 0, hi, NAMES_RU.get(k, k))
     l["mode"] = int(l["mode"])
-    l["rgb"] = [_int(c, 0, 255, "цвет") for c in l["rgb"]][:3]
-    if len(l["rgb"]) != 3 or not isinstance(l["user_colors"], dict):
+    if not isinstance(l["rgb"], list) or len(l["rgb"]) != 3 or not isinstance(l["user_colors"], dict):
         raise ValueError("подсветка: rgb — три числа, user_colors — объект")
-    l["user_colors"] = {str(_int(i, 0, 143, "клавиша")): [_int(c, 0, 255, "цвет") for c in rgb][:3]
+    l["rgb"] = [_int(c, 0, 255, "цвет") for c in l["rgb"]]
+    for i, rgb in l["user_colors"].items():
+        if not isinstance(rgb, list) or len(rgb) != 3:
+            raise ValueError(f"подсветка: цвет клавиши {i} — три числа")
+    l["user_colors"] = {str(_int(i, 0, 143, "клавиша")): [_int(c, 0, 255, "цвет") for c in rgb]
                         for i, rgb in l["user_colors"].items()}
     s = p.get("settings")
     if s is not None:
@@ -96,6 +99,12 @@ def validate(p):
     from . import combos as C
     triggers = C.check(p.get("triggers") or [], len(macros))
     return {"keymap": keymap, "macros": macros, "triggers": triggers, "lighting": l, "settings": s}
+
+
+def check_document(p):
+    """Импорт: чужой JSON не должен стать «пустым профилем», применение которого сотрёт раскладку и макросы."""
+    if not isinstance(p, dict) or p.get("format", FORMAT) != FORMAT or not any(k in p for k in ("keymap", "macros", "lighting")):
+        raise ValueError("это не профиль Lunacy Studio: выбери файл, сохранённый кнопкой «Экспорт»")
 
 
 def summary(name, p):

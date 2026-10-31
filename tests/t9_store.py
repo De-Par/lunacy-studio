@@ -48,5 +48,22 @@ check("файл пропал, копия есть → копия", [m["name"] fo
 p = fresh(); s = Store(p); s.data["macros"] = [{"name": "M", "actions": []}]; s.save()
 check("после сохранения есть и файл, и копия", os.path.exists(p) and not os.path.exists(p + ".tmp"))
 
+s = Store(os.path.join(tempfile.mkdtemp(), "profile.json"))
+s.set("старое", "active_profile")
+try:
+    s.set("\ud800", "active_profile"); check("запись суррогата падает", False)
+except Exception:
+    check("сбой записи не оставляет новое значение в памяти", s.data["active_profile"] == "старое", s.data["active_profile"])
+s.set("новое", "active_profile")
+check("после сбоя запись снова работает", s.get("active_profile") == "новое")
+
+from studio import claude_hooks as CH  # noqa: E402
+hp = os.path.join(tempfile.mkdtemp(), "settings.json")
+with open(hp, "w", encoding="utf-8") as f:
+    json.dump({"hooks": {"Stop": 5, "Notification": [1, {"hooks": 3}]}}, f)
+st = CH.status(hp)
+check("чужой settings.json странной формы не ломает статус", st["installed"] is False and st["error"] is None, st)
+check("папка вместо файла — ошибка в поле, не исключение", CH.status(os.path.dirname(hp))["error"] is not None)
+
 print(f"\nитог: {ok} ок, {fail} провалов")
 sys.exit(1 if fail else 0)

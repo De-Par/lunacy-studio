@@ -22,7 +22,7 @@ AppSupportURL=https://github.com/ninezeroshine/lunacy-studio/issues
 AppUpdatesURL=https://github.com/ninezeroshine/lunacy-studio/releases
 DefaultDirName={localappdata}\Programs\LunacyStudio
 DisableProgramGroupPage=yes
-DisableDirPage=auto
+DisableDirPage=yes
 PrivilegesRequired=lowest
 OutputDir=..\dist
 OutputBaseFilename=LunacyStudio-Setup-{#AppVersion}
@@ -53,10 +53,12 @@ ru.LaunchNow=Запустить Lunacy Studio
 en.LaunchNow=Launch Lunacy Studio
 ru.Extra=Дополнительно:
 en.Extra=Additional:
+ru.Busy=Lunacy Studio сейчас записывает данные в клавиатуру. Дождитесь конца записи и запустите это снова.
+en.Busy=Lunacy Studio is writing to the keyboard right now. Wait until it finishes and run this again.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
-Name: "autostart"; Description: "{cm:Autostart}"; GroupDescription: "{cm:Extra}"
+Name: "autostart"; Description: "{cm:Autostart}"; GroupDescription: "{cm:Extra}"; Flags: unchecked
 
 [InstallDelete]
 ; обновление начисто: старые файлы программы уходят, данные пользователя в %APPDATA% не трогаем
@@ -70,8 +72,9 @@ Name: "{autoprograms}\Lunacy Studio"; Filename: "{app}\LunacyStudio.exe"
 Name: "{autodesktop}\Lunacy Studio"; Filename: "{app}\LunacyStudio.exe"; Tasks: desktopicon
 
 [Registry]
-; та же строка, что собирает сама Studio (server.autostart_cmd), — переключатель в настройках её узнаёт
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LunacyStudio"; ValueData: """{app}\runtime\pythonw.exe"" -I ""{app}\app\studio\main.py"" --no-browser"; Tasks: autostart; Flags: uninsdeletevalue
+; та же строка, что собирает сама Studio (server.autostart_cmd), — переключатель в настройках её узнаёт.
+; При обновлении не пишем: человек мог выключить автозапуск в настройках, и это его выбор.
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LunacyStudio"; ValueData: """{app}\runtime\pythonw.exe"" -I ""{app}\app\studio\main.py"" --no-browser"; Tasks: autostart; Flags: uninsdeletevalue; Check: not IsUpdate
 
 [Run]
 Filename: "{app}\LunacyStudio.exe"; Description: "{cm:LaunchNow}"; Flags: nowait postinstall skipifsilent
@@ -88,23 +91,31 @@ begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
 end;
 
-procedure QuitStudio(const Exe: String);
+{ Попросить запущенную Studio закрыться, чтобы файлы не были заняты. False — отказала: идёт запись в клавиатуру
+  (код 2 от main.py). Запись оборвать нельзя, а [InstallDelete] обратно не вернёшь, поэтому останавливаемся здесь. }
+function QuitStudio(const Flag: String): Boolean;
 var
   Code: Integer;
+  Exe: String;
 begin
-  { попросить запущенную Studio закрыться, чтобы файлы не были заняты }
-  if FileExists(Exe) then
-    Exec(Exe, '--quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := True;
+  Exe := ExpandConstant('{app}\LunacyStudio.exe');
+  if FileExists(Exe) and FileExists(ExpandConstant('{app}\app\studio\main.py')) then
+    if Exec(Exe, Flag, '', SW_HIDE, ewWaitUntilTerminated, Code) then
+      Result := Code <> 2;
 end;
 
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
-  QuitStudio(ExpandConstant('{app}\LunacyStudio.exe'));
-  Result := '';
+  if QuitStudio('--quit') then
+    Result := ''
+  else
+    Result := CustomMessage('Busy');
 end;
 
 function InitializeUninstall: Boolean;
 begin
-  QuitStudio(ExpandConstant('{app}\LunacyStudio.exe'));
-  Result := True;
+  Result := QuitStudio('--uninstall');
+  if not Result then
+    SuppressibleMsgBox(CustomMessage('Busy'), mbError, MB_OK, IDOK);
 end;

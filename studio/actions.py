@@ -27,9 +27,13 @@ def encode(action) -> bytes:
             raise ValueError("коды выше 0x65 (F13–F24 и т. п.) клавиатура не доносит до системы")
         return bytes((0x02, mods & 0xFF, hid, 0))
     if t == "media":
+        if "name" in action and action["name"] not in MEDIA:
+            raise ValueError(f"неизвестная мультимедиа-клавиша {action['name']!r}")
         c = MEDIA[action["name"]] if "name" in action else int(action["code"])
         return bytes((0x03, c & 0xFF, c >> 8, 0))
     if t == "mouse":
+        if action.get("name") not in MOUSE:
+            raise ValueError(f"неизвестная кнопка мыши {action.get('name')!r}")
         a, b = MOUSE[action["name"]]
         return bytes((0x01, a, b, 0))
     if t == "macro":
@@ -61,7 +65,8 @@ _RU_EXTRA = {"ё": 0x35, "х": 0x2F, "ъ": 0x30, "ж": 0x33, "э": 0x34, "б": 0
 # знаки в русской раскладке: точка и запятая на клавише «/», остальное — Shift+цифра
 _RU_PUNCT = {".": (0x38, False), ",": (0x38, True), "!": (0x1E, True), '"': (0x1F, True), "№": (0x20, True),
              ";": (0x21, True), "%": (0x22, True), ":": (0x23, True), "?": (0x24, True), "*": (0x25, True),
-             "(": (0x26, True), ")": (0x27, True)}
+             "(": (0x26, True), ")": (0x27, True), "/": (0x31, True)}
+_RU_SAME = set("1234567890 \n\t-_=+\\")   # эти знаки стоят там же, где и в английской раскладке
 
 
 def text_to_actions(text, delay=12):
@@ -77,6 +82,8 @@ def text_to_actions(text, delay=12):
             hid, shift = _RU_EXTRA[low], ch.isupper()
         elif ru and ch in _RU_PUNCT:
             hid, shift = _RU_PUNCT[ch]
+        elif ru and ch not in _RU_SAME:
+            raise ValueError(f"знака {ch!r} нет в русской раскладке: запиши его отдельным английским макросом")
         elif ch in _US:
             hid, shift = _US[ch]
         else:
