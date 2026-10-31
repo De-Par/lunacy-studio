@@ -89,7 +89,7 @@ function mountStageFor() {
   const host = $("#mStage", v.root), m = cur();
   if (!host || !m) return;
   const acts = m.actions;
-  v.stage = mountStage(host, { acts, triggers: assignedIdx(v.sel), typedAt: (i) => describe(acts.slice(0, i + 1)),
+  v.stage = mountStage(host, { acts, triggers: assignedIdx(v.sel), typedAt: (i) => describe(acts.slice(0, i + 1), m.layout === "ru"),
     picked: v.pick?.key ?? null, picking: !!v.pick, onPick: (k) => { if (v.pick) pickKey(k.key_index); } });
 }
 
@@ -134,7 +134,8 @@ function editorHtml() {
   const m = cur(), i = v.sel;
   if (v.rec) return recHtml();
   const acts = m.actions, keysOn = assigned(i), savedOn = assigned(i, store.server.profile.keymap);
-  const typed = describe(acts), typedRu = describe(acts, true);
+  // макрос из русского текста показываем по-русски: «C edf;tybtv» вместо «С уважением» только пугает
+  const ruFirst = m.layout === "ru", typed = describe(acts, ruFirst), typedOther = describe(acts, !ruFirst);
   const warns = warnings(m);
   return `
     <div class="m-head">
@@ -158,7 +159,7 @@ function editorHtml() {
         <div class="m-typed" aria-live="off">${typed ? `<span class="txt"></span><i class="caret"></i>` : `<span class="txt"></span><span class="muted">${acts.length ? "текста нет — только сочетания и клики" : "шагов пока нет"}</span>`}</div>
         <div class="m-prog" aria-hidden="true"><i></i></div>
         <p class="note">${acts.length ? `${acts.length} ${fmt.plural(acts.length, "шаг", "шага", "шагов")} · ${macroDuration(acts) ? fmt.ms(macroDuration(acts)) : "без пауз — всё сразу"}${macroDuration(acts) ? "" : ". На превью шаги растянуты, чтобы их было видно"}` : "Набери текст, запиши нажатия или добавь шаг вручную."}</p>
-        ${typedRu && typedRu !== typed && /[а-яё]/i.test(typedRu) ? `<p class="note ru" data-tip="Макрос нажимает клавиши, а не буквы: в русской раскладке те же клавиши дадут другие буквы">В русской раскладке: ${esc(typedRu)}</p>` : ""}
+        ${typedOther && typedOther !== typed && (ruFirst || /[а-яё]/i.test(typedOther)) ? `<p class="note ru" data-tip="Макрос нажимает клавиши, а не буквы: в другой раскладке те же клавиши дадут другие буквы">В ${ruFirst ? "английской" : "русской"} раскладке: ${esc(typedOther)}</p>` : ""}
       </div>
     </div>
     <div class="timeline" id="tl" aria-hidden="true"></div>
@@ -413,7 +414,7 @@ function drawTimeline() {
   const total = byOrder ? Math.max(1, evs.length - 1) : t;
   if (byOrder) evs.forEach((e, i) => { e.t = i; e.n = 0; });
   const X = (e) => Math.min(W - R, L + (W - L - R) * (e.t / total) + Math.min(e.n * 6, 24));
-  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`;
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">`, labels = "";
   s += `<line class="axis" x1="${L}" x2="${W - R}" y1="${AX}" y2="${AX}"/>`;
   if (!byOrder) {
     const raw = total / Math.max(2, Math.floor((W - L - R) / 70));
@@ -432,7 +433,7 @@ function drawTimeline() {
       s += `<circle class="${e.k === "mdown" ? "ev-mouse" : "ev-down"}" cx="${x}" cy="${LANES[li]}" r="3.4"/>`;
       const label = e.k === "mdown" ? "клик" : shortName(e.val);
       if (x >= labelEnd[li]) {                            // плотный набор: подпись только там, где она не наедет на соседнюю
-        s += `<text class="evl" x="${x + 6}" y="${LANES[li] + 3.4}" text-anchor="start">${esc(label)}</text>`;
+        labels += `<text class="evl" x="${x + 6}" y="${LANES[li] + 3.4}" text-anchor="start">${esc(label)}</text>`;
         labelEnd[li] = x + 12 + label.length * 7;
       }
     } else {
@@ -446,9 +447,10 @@ function drawTimeline() {
   }
   for (const o of open.values()) s += `<line class="hold open" x1="${o.x}" x2="${W - R}" y1="${LANES[o.li]}" y2="${LANES[o.li]}"/>`;
   if (!evs.length) s += `<text class="lbl" x="${W / 2}" y="${AX - 26}">лента пуста</text>`;
-  box.innerHTML = s + "</svg>";
+  box.innerHTML = s + labels + "</svg>";                  // подписи поверх полос удержания
 }
-const shortName = (hid) => ({ 0xe0: "Ctrl", 0xe4: "Ctrl", 0xe1: "Shift", 0xe5: "Shift", 0xe2: "Alt", 0xe6: "Alt", 0xe3: "Win", 0xe7: "Win", 0x2c: "␣", 0x28: "Enter", 0x2a: "⌫", 0x2b: "Tab", 0x29: "Esc" })[hid] || hidName(hid).replace(/^Num /, "N");
+const shortName = (hid) => ({ 0xe0: "Ctrl", 0xe4: "Ctrl", 0xe1: "Shift", 0xe5: "Shift", 0xe2: "Alt", 0xe6: "Alt", 0xe3: "Win", 0xe7: "Win", 0x2c: "␣", 0x28: "Enter", 0x2a: "⌫", 0x2b: "Tab", 0x29: "Esc",
+  0x2d: "-", 0x2e: "=", 0x2f: "[", 0x30: "]", 0x31: "\\", 0x33: ";", 0x34: "'", 0x35: "`", 0x36: ",", 0x37: ".", 0x38: "/" })[hid] || hidName(hid).replace(/^Num /, "N");
 
 // ================= события =================
 function bind(root) {
@@ -718,6 +720,7 @@ async function fromText() {
       D.updateMacros((d) => {
         const a = d[v.sel].actions;
         if (mode === "append") a.push(...(a.length && a.at(-1)[0] !== "delay" ? [["delay", ms]] : []), ...r.actions); else d[v.sel].actions = r.actions;
+        d[v.sel].layout = /[а-яё]/i.test(ta.value) && !/[a-z]/i.test(ta.value) ? "ru" : "en";
         if (rename) d[v.sel].name = ta.value.replace(/\s+/g, " ").trim().slice(0, 28) + (ta.value.length > 28 ? "…" : "");
       });
       dlg.close("ok");

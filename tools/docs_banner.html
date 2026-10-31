@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Обложка README и превью репозитория, 1280×640. Снимает tools/docs_media.mjs. -->
+<html lang="ru"><head><meta charset="utf-8"><title>Lunacy Studio</title>
+<style>
+@font-face { font-family: "Inter"; src: url("../studio/ui/fonts/Inter-Regular.otf") format("opentype"); font-weight: 400; }
+@font-face { font-family: "Inter"; src: url("../studio/ui/fonts/Inter-SemiBold.otf") format("opentype"); font-weight: 600; }
+html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; background: #04060d; color: #d3dbec; font-family: "Inter", sans-serif; }
+.sky { position: absolute; inset: 0; background:
+  radial-gradient(1px 1px at 8% 18%, #cfe0ff, transparent), radial-gradient(1px 1px at 22% 72%, #9fb6e8, transparent),
+  radial-gradient(1.5px 1.5px at 31% 12%, #e0c48c, transparent), radial-gradient(1px 1px at 12% 88%, #cfe0ff, transparent),
+  radial-gradient(1px 1px at 38% 48%, #9fb6e8, transparent), radial-gradient(1.5px 1.5px at 4% 52%, #fff, transparent),
+  radial-gradient(1px 1px at 44% 86%, #e0c48c, transparent), radial-gradient(1px 1px at 27% 34%, #fff, transparent),
+  radial-gradient(1px 1px at 41% 24%, #cfe0ff, transparent), radial-gradient(1px 1px at 17% 40%, #9fb6e8, transparent),
+  radial-gradient(900px 620px at 92% 8%, rgba(38, 92, 142, .42), transparent 68%),
+  radial-gradient(760px 520px at 8% 110%, rgba(53, 44, 112, .34), transparent 70%); }
+.planet { position: absolute; left: 790px; top: -300px; width: 680px; height: 680px; border-radius: 50%;
+  background: radial-gradient(circle at 34% 72%, #1f5f7e 0%, #123c5a 26%, #0a2138 55%, #050d1c 78%);
+  box-shadow: 0 0 90px 18px rgba(70, 150, 200, .22), inset 16px -14px 44px rgba(120, 210, 235, .24); }
+.text { position: absolute; left: 72px; top: 150px; width: 470px; z-index: 2; }
+.brand { display: flex; align-items: center; gap: 18px; }
+.brand img { width: 62px; height: 62px; }
+h1 { margin: 0; font: 500 58px/1.08 "Sitka Display", Georgia, serif; color: #f4f6fb; letter-spacing: -.01em; white-space: nowrap; }
+p { margin: 30px 0 0; font-size: 25px; line-height: 1.42; color: #c9d2e6; }
+.note { margin-top: 26px; font-size: 18px; color: #e0c48c; }
+.shot { position: absolute; left: 570px; top: 76px; width: 900px; border-radius: 16px; overflow: hidden; z-index: 1;
+  border: 1px solid rgba(190, 210, 245, .24); box-shadow: 0 42px 110px rgba(0, 0, 0, .75), 0 0 0 7px rgba(190, 210, 245, .05);
+  transform: perspective(1500px) rotateY(-11deg) rotateX(2deg); transform-origin: left center; }
+.shot img { display: block; width: 100%; }
+</style></head>
+<body>
+  <div class="sky"></div><div class="planet"></div>
+  <div class="text">
+    <div class="brand"><img src="../docs/images/icon.png" alt=""><h1>Lunacy Studio</h1></div>
+    <p>Клавиши, макросы, подсветка и экранчик клавиатуры Lunacy In Space в одном окне</p>
+    <div class="note">Неофициальная программа для Windows</div>
+  </div>
+  <div class="shot"><img src="../docs/images/overview.jpg" alt=""></div>
+</body></html>

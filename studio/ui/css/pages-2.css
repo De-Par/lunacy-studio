@@ -295,7 +295,7 @@
 .timeline .hold { stroke: var(--gold); stroke-width: 7; stroke-linecap: round; opacity: .45; }
 .timeline .ev-down { fill: var(--gold-bright); }
 .timeline .ev-up { fill: var(--ink-1); stroke: var(--gold); stroke-width: 1.6; }
-.timeline .evl { font: 600 10.5px var(--font-ui); fill: var(--silver-bright); }
+.timeline .evl { font: 600 10.5px var(--font-ui); fill: var(--silver-bright); paint-order: stroke; stroke: var(--ink-2); stroke-width: 3px; }
 .timeline .axis, .timeline .tick { stroke: var(--ink-4); }
 
 /* шаги: строка — поднятая плашка, колпачок клавиши как настоящий */

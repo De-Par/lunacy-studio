@@ -3,7 +3,7 @@ studio/, в устройство ничего не уходит. Блоки эк
 и блокировка остальных операций. FakeKeyboard.fail_at = N — с N-го блока экрана клавиатура «молчит» (обрыв кабеля)."""
 import contextlib, hashlib, time
 
-ACK = bytes([0x00, 0x01, 0x5A, 0x02]) + bytes(61)      # ответ блока экрана, как в work/spi/runs
+ACK = bytes([0x00, 0x01, 0x5A, 0x02]) + bytes(61)      # ответ блока экрана, как у настоящей клавиатуры
 
 
 class FakeImg:

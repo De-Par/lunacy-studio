@@ -1,4 +1,4 @@
-/* Обсерватория: токены. Значения и правила — design/SPEC.md, «Визуальная система». */
+/* Обсерватория: токены визуальной системы. */
 @font-face { font-family: "Inter"; src: url("../fonts/Inter-Regular.otf") format("opentype"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Inter"; src: url("../fonts/Inter-SemiBold.otf") format("opentype"); font-weight: 600; font-display: swap; }
 

@@ -10,7 +10,7 @@ MARK = b"\xaa\x55"
 KEYS = 144                     # 576 байт / 4 на клавишу
 SCREEN_W, SCREEN_H = 240, 135
 GIF_HEAD = 256
-GIF_MAX_FRAMES = 69            # layouts/98t-keyboard.xml
+GIF_MAX_FRAMES = 69            # файл раскладки фирменной программы (98t-keyboard.xml)
 
 
 class NoAck(Exception):

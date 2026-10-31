@@ -40,5 +40,5 @@ body:
     id: log
     attributes:
       label: Журнал
-      description: Последние строки файла %APPDATA%\LunacyStudio\studio.log (вставьте Win+R → %APPDATA%\LunacyStudio)
+      description: Последние строки файла %APPDATA%\LunacyStudio\studio.log (Win+R → %APPDATA%\LunacyStudio). Перед вставкой просмотрите текст: в путях может быть имя пользователя Windows
       render: text
