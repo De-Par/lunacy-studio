@@ -51,6 +51,17 @@ Key and macro edits stay in a draft until **«Записать в клавиат
 
 The lighting idle timer turns off the LEDs after 1, 5 or 30 minutes without keyboard input while Studio is running. It works over USB and 2.4G; any keyboard press restores the lighting and reaches the active app. Mouse activity does not reset the timer. Display sleep depends on the keyboard firmware. See the [timer instructions](docs/INSTALLATION.md#выключение-подсветки-при-бездействии).
 
+## Build from source
+
+Install Python 3.12 and Node.js 22+, then run in Terminal or Git Bash:
+
+```bash
+./test.sh
+./build.sh
+```
+
+The scripts create the environment, install dependencies and place packages in `dist/`. See the [build guide](docs/BUILDING.md) for both Mac architectures and Windows installer requirements.
+
 ## A closer look
 
 | Keys and the Fn layer | Macro timeline |
@@ -63,21 +74,15 @@ The lighting idle timer turns off the LEDs after 1, 5 or 30 minutes without keyb
 
 ## Updates and data
 
-Installed Windows copies download updates, verify SHA-256 and restart. Portable Windows copies and Mac apps are updated by quitting Studio and replacing the application files. Mac downloads match the running architecture. Updates preserve your data.
+There is no update checker or installer inside the app. Quit Studio and install a new version manually: run the Windows installer, replace the entire portable folder, or replace the Mac app. Your data remains in its separate directory.
 
 Data lives in `%APPDATA%\LunacyStudio` on Windows and `~/Library/Application Support/LunacyStudio` on macOS. This includes profiles, the media library and `studio.log`. Before deleting a portable or Mac app, disable autostart in its settings. The Windows uninstaller removes the autostart entry for you.
 
 Uploading to **slot 1** permanently replaces its factory animation. Use slot 2 first. Experimental screen graphics and live numbers are disabled by default because they overwrite factory images in flash memory, with no original backup available.
 
-## Build and contribute
+## Contribute
 
 The Python service shares the protocol and API between platforms. Windows uses the standard library and ctypes; macOS uses HIDAPI, PyObjC, Pillow and psutil. The ES-module interface needs no frontend build step.
-
-```bash
-python tools/check_repository.py
-python packaging/run_tests.py
-python packaging/build.py --help
-```
 
 See the [build guide](docs/BUILDING.md), [code structure](docs/DEVELOPMENT.md), [protocol](docs/PROTOCOL.md) and [contribution guide](CONTRIBUTING.md).
 

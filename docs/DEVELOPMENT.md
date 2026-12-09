@@ -45,38 +45,36 @@ Studio состоит из Python-сервиса и интерфейса на ES
 
 ## Запуск
 
-Подготовьте окружение по [инструкции сборки](BUILDING.md). Команды выполняются из корня проекта.
+Сначала выполните `./test.sh`: скрипт подготовит окружение. Команды запуска из корня проекта:
 
 ```bash
-python -I studio/main.py --no-browser
-python -I studio/main.py --smoke-test
+build/env/macos-arm64/bin/python -I studio/main.py --no-browser
+# Для Intel на Mac
+arch -x86_64 build/env/macos-x86_64/bin/python -I studio/main.py --no-browser
+# Для Windows в Git Bash
+build/env/windows-x64/Scripts/python.exe -I studio/main.py --no-browser
 ```
 
-Вторая команда проверяет импорты и ресурсы, не открывая USB или профиль пользователя. На Windows запуск без консоли: `pythonw -I studio/main.py`.
+Флаг `--smoke-test` вместо `--no-browser` проверяет импорты и ресурсы, не открывая USB или профиль пользователя. На Windows для запуска без консоли используйте `pythonw.exe` из той же папки.
 
 Для разработки интерфейса используйте заглушку:
 
 ```bash
-python -I tests/stub_server.py --port 47804 --block-delay 0.01
+build/env/macos-arm64/bin/python -I tests/stub_server.py --port 47804 --block-delay 0.01
 ```
 
-Интерфейс доступен на `http://127.0.0.1:47804/`. Данные временные, реальная клавиатура и глобальные хуки не используются. Дополнительный маршрут `/api/test/key` зарегистрирован только у этого сервера.
+Для Intel и Windows замените интерпретатор по примерам выше. Интерфейс доступен на `http://127.0.0.1:47804/`. Данные временные, реальная клавиатура и глобальные хуки не используются. Дополнительный маршрут `/api/test/key` зарегистрирован только у этого сервера.
 
 | Переменная | Назначение |
 |---|---|
 | `LUNACY_DATA_DIR` | Другой каталог пользовательских данных |
 | `LUNACY_STUDIO_PORT` | Другой порт вместо `47800` |
 | `LUNACY_NO_DEVICE=1` | Запуск без физической клавиатуры |
-| `LUNACY_NO_UPDATE=1` | Отключение проверки выпусков |
 
 ## Проверки
 
 ```bash
-python -m pip install -r requirements_dev.txt
-python tools/check_repository.py
-python -m ruff check studio lunacy packaging tests tools
-python -m ruff format --check studio lunacy packaging tests tools
-python packaging/run_tests.py
+./test.sh
 ```
 
 Общий запуск использует временные данные и заглушки. Он проверяет API, запись и восстановление профиля, макросы и сочетания, подсветку, экран, библиотеку и платформенные реализации. Обычные тесты не требуют разрешений на ввод и не пишут в подключенную клавиатуру. `test_api.py` нельзя направлять на рабочую Studio: сценарий включает сброс и запись экрана.
