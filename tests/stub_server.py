@@ -11,6 +11,7 @@ import tempfile
 import argparse
 import threading
 import logging
+import faulthandler
 
 TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [TESTS_DIR, os.path.dirname(TESTS_DIR)]
@@ -62,6 +63,10 @@ if __name__ == "__main__":
         "--block-delay", type=float, default=0.15, help="секунд на блок экрана (железо: 0.15)"
     )
     a = ap.parse_args()
-    app, httpd, tmp = start(a.port, a.block_delay)
-    print(f"заглушка: http://127.0.0.1:{a.port}/  данные: {tmp}", flush=True)
+    faulthandler.dump_traceback_later(30, repeat=True)
+    try:
+        app, httpd, tmp = start(a.port, a.block_delay)
+        print(f"заглушка: http://127.0.0.1:{httpd.server_port}/  данные: {tmp}", flush=True)
+    finally:
+        faulthandler.cancel_dump_traceback_later()
     threading.Event().wait()

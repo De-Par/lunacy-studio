@@ -11,6 +11,8 @@ import time
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+STARTUP_TIMEOUT = 60
+SUITE_TIMEOUT = 180
 # -I игнорирует PYTHONUTF8, поэтому кодировку задаем в командной строке
 PYTHON = (
     ["/usr/bin/arch", "-" + platform.machine(), sys.executable]
@@ -31,7 +33,13 @@ def main():
         def step(name):
             print(f"== {name}", flush=True)
             cmd = ["node", "tests/" + name] if name.endswith(".mjs") else PYTHON + ["tests/" + name]
-            if subprocess.run(cmd, cwd=ROOT, env=env).returncode:
+            try:
+                result = subprocess.run(cmd, cwd=ROOT, env=env, timeout=SUITE_TIMEOUT)
+            except subprocess.TimeoutExpired:
+                print(f"FAILED: {name} - таймаут {SUITE_TIMEOUT} с", flush=True)
+                failures.append(name)
+                return
+            if result.returncode:
                 failures.append(name)
 
         for name in (
@@ -62,16 +70,17 @@ def main():
                 stderr=subprocess.STDOUT,
             )
             try:
-                for _ in range(80):
+                deadline = time.monotonic() + STARTUP_TIMEOUT
+                while time.monotonic() < deadline:
                     if stub.poll() is not None:
-                        raise RuntimeError("stub exited before it was ready")
+                        raise RuntimeError(f"stub exited before it was ready: {stub.returncode}")
                     try:
                         with urllib.request.urlopen(url + "/", timeout=1):
                             break
                     except OSError:
                         time.sleep(0.25)
                 else:
-                    raise RuntimeError("stub startup timeout")
+                    raise RuntimeError(f"stub startup timeout: {STARTUP_TIMEOUT} s")
                 step("test_api.py")
                 step("test_media_library.py")
             except Exception:

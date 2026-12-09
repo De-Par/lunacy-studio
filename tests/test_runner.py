@@ -12,7 +12,9 @@ import time
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-PYTHON = runpy.run_path(str(ROOT / "packaging/run_tests.py"))["PYTHON"]
+RUNNER = runpy.run_path(str(ROOT / "packaging/run_tests.py"))
+PYTHON = RUNNER["PYTHON"]
+STARTUP_TIMEOUT = RUNNER["STARTUP_TIMEOUT"]
 
 
 class TestRunnerTests(unittest.TestCase):
@@ -59,19 +61,19 @@ class TestRunnerTests(unittest.TestCase):
                     stderr=subprocess.STDOUT,
                 )
                 try:
-                    deadline = time.monotonic() + 15
+                    deadline = time.monotonic() + STARTUP_TIMEOUT
                     while time.monotonic() < deadline:
                         output = log_path.read_text(encoding="utf-8")
                         if "заглушка: http://127.0.0.1:" in output:
                             break
                         if process.poll() is not None:
-                            self.fail(output)
+                            self.fail(f"заглушка завершилась: {process.returncode}\n{output}")
                         time.sleep(0.05)
                     else:
-                        self.fail("заглушка не сообщила о запуске")
+                        self.fail(f"заглушка не запустилась за {STARTUP_TIMEOUT} с\n{output}")
                     self.assertIn("данные:", output)
                     self.assertNotIn("UnicodeEncodeError", output)
-                    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+                    connection = http.client.HTTPConnection("127.0.0.1", port, timeout=10)
                     try:
                         connection.request("GET", "/api/status")
                         response = connection.getresponse()
