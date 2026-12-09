@@ -9,7 +9,7 @@ import sys
 from .paths import IS_MACOS
 
 RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
-LABEL = "io.github.ninezeroshine.lunacy-studio"
+LABEL = "app.lunacy.studio"
 AGENT = pathlib.Path.home() / "Library" / "LaunchAgents" / f"{LABEL}.plist"
 APP_DIR = pathlib.Path(__file__).resolve().parent
 
@@ -24,13 +24,18 @@ def command():
     return f'"{os.path.join(os.path.dirname(sys.executable), "pythonw.exe")}" -I "{APP_DIR / "main.py"}" --no-browser'
 
 
+def _read_agent(path):
+    try:
+        with path.open("rb") as f:
+            data = plistlib.load(f)
+            return data.get("ProgramArguments") if isinstance(data, dict) else None
+    except (OSError, ValueError, plistlib.InvalidFileException):
+        return None
+
+
 def _read():
     if IS_MACOS:
-        try:
-            with AGENT.open("rb") as f:
-                return plistlib.load(f).get("ProgramArguments")
-        except (OSError, ValueError, plistlib.InvalidFileException):
-            return None
+        return _read_agent(AGENT)
     import winreg
 
     try:
@@ -78,7 +83,30 @@ def set_enabled(on):
                 pass
 
 
+def _migrate_agent():
+    """Переносит прежний идентификатор только для этой копии или уже удаленного пути"""
+    if AGENT.exists():
+        return
+    for path in AGENT.parent.glob("*.lunacy-studio.plist"):
+        args = _read_agent(path)
+        if not isinstance(args, list) or not args or not isinstance(args[0], str):
+            continue
+        target = args[0]
+        if len(args) > 2 and args[1] == "-I" and isinstance(args[2], str):
+            target = args[2]
+            if pathlib.Path(target).parts[-2:] != ("studio", "main.py"):
+                continue
+        elif pathlib.Path(target).name != "LunacyStudio":
+            continue
+        if args == command() or not os.path.exists(target):
+            set_enabled(True)
+            path.unlink()
+            return
+
+
 def migrate():
+    if IS_MACOS:
+        _migrate_agent()
     old = _read()
     if not old or old == command():
         return

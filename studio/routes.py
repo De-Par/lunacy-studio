@@ -54,7 +54,6 @@ def bind_routes(app):
             "/api/screen/backgrounds": app.screen.backgrounds,
             "/api/screen/graphics": app.screen.graphics,
             "/api/library": app.media.list,
-            "/api/update": app.system.update,
             "/api/state": app.state.snapshot,
             "/api/status": app.state.status,
         },
@@ -89,9 +88,6 @@ def bind_routes(app):
             "/api/timer": app.signals.timer,
             "/api/screen/graphics/write": app.screen.write_graphics,
             "/api/experimental": app.system.experimental,
-            "/api/update/check": app.system.update_check,
-            "/api/update/install": app.system.update_install,
-            "/api/update/settings": app.system.update_settings,
         },
         binary={
             "/api/screen/upload": upload_file,

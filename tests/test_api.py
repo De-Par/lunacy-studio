@@ -49,6 +49,20 @@ def check(name, cond, info=""):
 ORIG = call("/api/state")["profile"]  # подсветку и экран вернем в конце
 st = call("/api/status")
 check("клавиатура подключена", st["connected"], st.get("error") or "")
+check(
+    "состояние без настроек обновлений", "updates" not in call("/api/state") and "update" not in st
+)
+for path, body in (
+    ("/api/update", None),
+    ("/api/update/check", {}),
+    ("/api/update/install", {}),
+    ("/api/update/settings", {"auto": True}),
+):
+    try:
+        call(path, body)
+        check(f"удаленный маршрут {path}", False)
+    except urllib.error.HTTPError as error:
+        check(f"удаленный маршрут {path}", error.code == 404)
 
 
 def ctrl(down):

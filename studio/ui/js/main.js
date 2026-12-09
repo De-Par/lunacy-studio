@@ -11,7 +11,6 @@ import { effectName } from "./core/keydata.js";
 import { generate } from "../vendor/transitions/ui-generation.js";
 
 import overviewPage from "./pages/overview/index.js";
-import { renderUpdate } from "./core/update.js";
 import keysPage from "./pages/keys.js";
 import macrosPage from "./pages/macros/index.js";
 import lightPage from "./pages/light.js";
@@ -159,7 +158,6 @@ async function poll() {
     if (instance && st.instance && st.instance !== instance) restarted();
     instance ??= st.instance;
     renderStatus(st);
-    renderUpdate(st);
     if (lastConnected === false && st.connected) {
       toast("Клавиатура снова на связи", { timeout: 2500 });
       refreshServer().catch(() => {}); // прошивка и состояние устройства могли смениться

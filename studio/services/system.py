@@ -1,15 +1,14 @@
-"""Обновление приложения, автозапуск и управление жизненным циклом"""
+"""Автозапуск и управление жизненным циклом приложения"""
 
 import threading
 from .. import autostart, graphics
 
 
 class SystemService:
-    def __init__(self, store, device_manager, jobs, updater, on_quit):
+    def __init__(self, store, device_manager, jobs, on_quit):
         self.store = store
         self.device_manager = device_manager
         self.jobs = jobs
-        self.updater = updater
         self.on_quit = on_quit
 
     def experimental_enabled(self):
@@ -23,24 +22,6 @@ class SystemService:
             raise ValueError(
                 f"{what} — экспериментальная функция, она выключена. Включается в «Настройках» → «Программа»"
             )
-
-    def update(self, q=None):
-        return self.updater.status()
-
-    def update_check(self, payload):
-        return self.updater.check()
-
-    def update_install(self, payload):
-        busy = (
-            self.jobs.state.get("name")
-            if self.jobs.state.get("status") == "running"
-            else self.device_manager.busy
-        )
-        return self.updater.install(busy=busy)
-
-    def update_settings(self, payload):
-        self.updater.set_auto(payload.get("auto", True))
-        return self.updater.status()
 
     def experimental(self, payload):
         self.store.set(bool(payload.get("on")), "experimental")

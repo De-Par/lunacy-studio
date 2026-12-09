@@ -67,7 +67,6 @@ def main(argv=None):
     executable = app / "Contents/MacOS/LunacyStudio"
     probe_env = dict(
         os.environ,
-        LUNACY_NO_UPDATE="1",
         LUNACY_NO_DEVICE="1",
         LUNACY_DATA_DIR=str(MACOS_BUILD_DIR / "probe-data"),
     )

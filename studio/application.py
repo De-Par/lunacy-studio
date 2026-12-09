@@ -1,7 +1,6 @@
 """Создает сервисы приложения и связывает их зависимости"""
 
 from .jobs import BackgroundJob
-from .updater import Updater
 from .services.configuration import ConfigurationService
 from .services.lighting import LightingService
 from .services.media import MediaService
@@ -18,10 +17,8 @@ class Application:
         self.device_manager = device_manager
         self.engine = engine
         self.jobs = BackgroundJob()
-        self.updater = Updater(store, on_quit)
-        self.jobs.blocked = self.updater.busy
         self.configuration = ConfigurationService(store, device_manager, engine)
-        self.system = SystemService(store, device_manager, self.jobs, self.updater, on_quit)
+        self.system = SystemService(store, device_manager, self.jobs, on_quit)
         self.lighting = LightingService(store, device_manager, engine, self.configuration)
         self.signals = SignalService(store, engine)
         self.screen = ScreenService(
@@ -29,6 +26,4 @@ class Application:
         )
         self.media = MediaService(self.screen)
         self.profiles = ProfileService(store, self.configuration, self.jobs)
-        self.state = StateService(
-            store, device_manager, engine, self.jobs, self.updater, self.system
-        )
+        self.state = StateService(store, device_manager, engine, self.jobs, self.system)

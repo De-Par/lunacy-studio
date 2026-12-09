@@ -35,6 +35,18 @@ check(
     "целый файл читается без ошибки", len(Store(p).data["macros"]) == 2 and Store(p).error is None
 )
 
+legacy = fresh()
+with open(legacy, "w", encoding="utf-8") as output:
+    json.dump({"updates": {"auto": True}, "macros": [{"name": "A", "actions": []}]}, output)
+current = Store(legacy)
+current.save()
+with open(legacy, encoding="utf-8") as source:
+    saved = json.load(source)
+check(
+    "устаревшие настройки не возвращаются после сохранения",
+    "updates" not in current.data and "updates" not in saved and len(saved["macros"]) == 1,
+)
+
 open(p, "w", encoding="utf-8").write("{битый")
 s = Store(p)
 check(

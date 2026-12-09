@@ -139,6 +139,4 @@ body:has(.draft-bar.on) .toasts { bottom: 92px; }
 .sky.still .sky-wave, .sky.still .iso-line[data-flow], .sky.still .iso-dots circle[data-pulse] { animation: none; }
 .sky.still .sky-glow, .sky.still .sky-planet { animation: none; }
 .app { position: relative; z-index: 1; }
-.update-chip { background: var(--gold-wash); color: var(--gold-bright); box-shadow: inset 0 0 0 1px var(--gold-dim); }
-.update-chip svg { width: 15px; height: 15px; margin-right: 6px; }
 .nav, .brand { background: rgba(4, 7, 13, .72); }

@@ -1,4 +1,3 @@
-"""Версия Lunacy Studio и откуда брать обновления. Версию поднимает выпуск: тег vX.Y.Z = VERSION"""
+"""Версия Lunacy Studio, общая для приложения и сборочных скриптов"""
 
 VERSION = "1.0.6"
-REPO = "ninezeroshine/lunacy-studio"  # github.com/<REPO>: релизы, установщик, SHA256SUMS.txt

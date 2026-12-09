@@ -26,7 +26,7 @@ def main():
     sys.stderr.reconfigure(encoding="utf-8")
     failures = []
     with tempfile.TemporaryDirectory(prefix="lunacy-tests-") as tmp:
-        env = dict(os.environ, LUNACY_NO_UPDATE="1", LUNACY_DATA_DIR=tmp)
+        env = dict(os.environ, LUNACY_DATA_DIR=tmp)
         env.pop("LUNACY_ALLOW_REAL", None)
         env.pop("LUNACY_NO_DEVICE", None)  # В заглушке DeviceManager открывает только FakeKeyboard
 

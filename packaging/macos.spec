@@ -17,7 +17,6 @@ for distribution in (
     "pyobjc-core",
     "pyobjc-framework-Cocoa",
     "pyobjc-framework-Quartz",
-    "certifi",
     "pyinstaller",
 ):
     licenses += copy_metadata(distribution)
@@ -39,7 +38,6 @@ a = Analysis(
         "AppKit",
         "Quartz",
         "Foundation",
-        "certifi",
     ],
     excludes=[
         "studio.platforms.windows",
@@ -71,7 +69,7 @@ app = BUNDLE(
     collection,
     name="Lunacy Studio.app",
     icon=icon,
-    bundle_identifier="io.github.ninezeroshine.lunacy-studio",
+    bundle_identifier="app.lunacy.studio",
     version=version,
     info_plist={
         "CFBundleShortVersionString": version,

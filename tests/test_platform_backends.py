@@ -1,11 +1,9 @@
-"""Проверяет платформенные реализации HID, обновлений, автозапуска и ввода
+"""Проверяет платформенные реализации HID, автозапуска и ввода
 
 Все обращения к устройству и записи ввода заменены заглушками
 Запуск: python -I tests/test_platform_backends.py
 """
 
-import io
-import json
 import os
 import pathlib
 import plistlib
@@ -16,11 +14,10 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-os.environ["LUNACY_NO_UPDATE"] = "1"
 
 from lunacy.transport import macos as mac_transport
 from lunacy import images
-from studio import autostart, paths, updater
+from studio import autostart, paths
 
 
 class PlatformTests(unittest.TestCase):
@@ -83,37 +80,6 @@ class PlatformTests(unittest.TestCase):
                 self.assertTrue(device.set_feature(bytes(65)))
                 self.assertEqual(device.write(bytes(4097)), 4097)
 
-    def test_update_assets(self):
-        self.assertEqual(
-            updater.asset_name("2.0.0", "win32", "AMD64"), "LunacyStudio-Setup-2.0.0.exe"
-        )
-        self.assertEqual(
-            updater.asset_name("2.0.0", "darwin", "arm64"), "LunacyStudio-2.0.0-macOS-arm64.zip"
-        )
-        self.assertEqual(
-            updater.asset_name("2.0.0", "darwin", "x86_64"), "LunacyStudio-2.0.0-macOS-x86_64.zip"
-        )
-        self.assertIsNone(updater.asset_name("2.0.0", "darwin", "unknown"))
-
-    def test_updater_does_not_offer_another_platform(self):
-        store = types.SimpleNamespace(get=lambda key: {"auto": False})
-        name = updater.asset_name("99.0.0")
-        other = (
-            "LunacyStudio-Setup-99.0.0.exe"
-            if sys.platform == "darwin"
-            else "LunacyStudio-99.0.0-macOS-arm64.zip"
-        )
-        release = {"tag_name": "v99.0.0", "assets": [{"name": other}, {"name": "SHA256SUMS.txt"}]}
-        instance = updater.Updater(store, lambda: None)
-        with patch.object(updater, "_get", lambda *a: io.BytesIO(json.dumps(release).encode())):
-            self.assertFalse(instance.check()["available"])
-        release["assets"].append(
-            {"name": name, "browser_download_url": "https://example.test/asset"}
-        )
-        with patch.object(updater, "_get", lambda *a: io.BytesIO(json.dumps(release).encode())):
-            self.assertTrue(instance.check()["available"])
-            self.assertEqual(instance.state["download_url"], "https://example.test/asset")
-
     def test_launchagent_roundtrip_and_migration(self):
         with tempfile.TemporaryDirectory() as tmp:
             agent = pathlib.Path(tmp) / "LaunchAgents/test.plist"
@@ -135,6 +101,42 @@ class PlatformTests(unittest.TestCase):
                 self.assertTrue(autostart.enabled())
                 autostart.set_enabled(False)
                 self.assertFalse(agent.exists())
+
+    def test_launchagent_migrates_previous_identifier_without_duplicate(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            agent = folder / "app.lunacy.studio.plist"
+            legacy = folder / "io.github.previous.lunacy-studio.plist"
+            args = [str(folder / "LunacyStudio"), "--no-browser"]
+            legacy.write_bytes(plistlib.dumps({"Label": legacy.stem, "ProgramArguments": args}))
+            with (
+                patch.object(autostart, "IS_MACOS", True),
+                patch.object(autostart, "AGENT", agent),
+                patch.object(autostart, "command", lambda: args),
+            ):
+                autostart.migrate()
+                self.assertTrue(autostart.enabled())
+                self.assertFalse(legacy.exists())
+                self.assertEqual(plistlib.loads(agent.read_bytes())["Label"], autostart.LABEL)
+                autostart.cleanup()
+                self.assertFalse(agent.exists())
+
+    def test_launchagent_keeps_another_existing_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = pathlib.Path(tmp)
+            other = folder / "other/LunacyStudio"
+            other.parent.mkdir()
+            other.touch()
+            legacy = folder / "io.github.previous.lunacy-studio.plist"
+            legacy.write_bytes(plistlib.dumps({"ProgramArguments": [str(other), "--no-browser"]}))
+            with (
+                patch.object(autostart, "IS_MACOS", True),
+                patch.object(autostart, "AGENT", folder / "app.lunacy.studio.plist"),
+                patch.object(autostart, "command", lambda: [str(folder / "LunacyStudio")]),
+            ):
+                autostart.migrate()
+                self.assertFalse(autostart.enabled())
+                self.assertTrue(legacy.exists())
 
     def test_shared_pixel_conversion(self):
         self.assertEqual(images.rgb565(bytes([0, 0, 255, 255]) * (240 * 135))[:2], b"\0\xf8")

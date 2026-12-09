@@ -133,7 +133,7 @@ def main(argv=None):
         "import sys; sys.path.insert(0, r'%s'); import ssl, ctypes, http.server, zlib, winreg; "
         "import studio.application, studio.http, lunacy.proto; print('runtime ok', sys.version.split()[0])"
     ) % (STAGE_DIR / "app")
-    env = dict(os.environ, LUNACY_NO_UPDATE="1", APPDATA=str(BUILD_DIR / "probe-appdata"))
+    env = dict(os.environ, APPDATA=str(BUILD_DIR / "probe-appdata"))
     subprocess.run(
         [str(STAGE_DIR / "runtime" / "python.exe"), "-I", "-c", probe], check=True, env=env
     )

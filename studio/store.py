@@ -47,7 +47,6 @@ DEFAULT = {
     "heatmap_since": None,  # ISO-дата: с какого дня считаем (включение подсчета или обнуление)
     "active_profile": None,  # имя профиля из profiles/, который последним сохраняли или применяли
     "unsynced": None,  # запись в клавиатуру оборвалась посередине: что именно (для баннера)
-    "updates": {"auto": True},  # проверять обновления на GitHub (updater.py)
     "experimental": None,  # запись графики во флеш и «Живые числа»: None - еще не выбирали
 }
 NULLABLE = {"settings", "heatmap_since", "active_profile", "unsynced", "experimental"}
@@ -95,6 +94,8 @@ class Store:
         data = copy.deepcopy(DEFAULT)
         bad = []
         for k, v in loaded.items():
+            if k not in DEFAULT:
+                continue
             if (
                 k in DEFAULT
                 and DEFAULT[k] is not None

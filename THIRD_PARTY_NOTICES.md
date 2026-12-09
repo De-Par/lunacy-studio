@@ -10,7 +10,6 @@ Lunacy Studio распространяется по лицензии MIT (фай
 | PyObjC (Cocoa, Quartz) | Внутри macOS `.app` | MIT, тексты в метаданных пакетов |
 | Pillow | Внутри macOS `.app` | HPND и лицензии встроенных кодеков, тексты в метаданных пакета |
 | psutil | Внутри macOS `.app` | BSD-3-Clause, текст в метаданных пакета |
-| certifi / Mozilla CA bundle | Внутри macOS `.app` | MPL-2.0, текст в метаданных пакета |
 | PyInstaller bootloader | Внутри macOS `.app` | GPL-2.0-or-later с исключением для собранных приложений |
 | Шрифт Inter (Rasmus Andersson и авторы Inter) | `studio/ui/fonts/` | SIL Open Font License 1.1, текст в `studio/ui/fonts/OFL.txt` |
 | anatomy kit (`iso-kit`) - изометрические рисунки | `studio/ui/vendor/anatomy/` | MIT, текст в `studio/ui/vendor/anatomy/LICENSE.txt` |

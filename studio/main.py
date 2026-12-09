@@ -20,7 +20,6 @@ sys.path.insert(0, os.path.dirname(APP_DIR))
 from studio.store import Store, DATA_DIR  # noqa: E402
 from studio.device import DeviceManager  # noqa: E402
 from studio.platforms import api as platform_api, desktop  # noqa: E402
-from studio.paths import IS_MACOS  # noqa: E402
 
 KeyWatcher = platform_api.KeyWatcher
 from studio.live import LiveEngine  # noqa: E402
@@ -100,11 +99,6 @@ def main():
         ):
             if not (Path(APP_DIR) / path).is_file():
                 raise RuntimeError(f"в сборке нет {path}")
-        if IS_MACOS:
-            import certifi
-            import ssl  # noqa: F401
-
-            ssl.create_default_context(cafile=certifi.where())
         if not images.png(images.test_pattern()).startswith(b"\x89PNG"):
             raise RuntimeError("проверка картинок не прошла")
         print(json.dumps({"runtime": "ok", "platform": sys.platform, "version": VERSION}))

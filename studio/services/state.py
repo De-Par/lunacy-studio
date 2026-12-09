@@ -13,12 +13,11 @@ from .lighting import EFFECTS
 
 
 class StateService:
-    def __init__(self, store, device_manager, engine, jobs, updater, system):
+    def __init__(self, store, device_manager, engine, jobs, system):
         self.store = store
         self.device_manager = device_manager
         self.engine = engine
         self.jobs = jobs
-        self.updater = updater
         self.system = system
         self.instance = secrets.token_hex(4)
 
@@ -66,7 +65,6 @@ class StateService:
             "heatmap": p["heatmap"],
             "heatmap_since": p["heatmap_since"],
             "autostart": self.system.autostart_enabled(),
-            "updates": p.get("updates") or {"auto": True},
             "device": self.system.device_info(),
             "profiles": profiles.listing(),
             "active_profile": p["active_profile"],
@@ -105,8 +103,4 @@ class StateService:
             "unsynced": self.store.data.get("unsynced"),
             "screen_live": self.engine.screen.status(),
             "activity": self.engine.watcher.activity(),
-            "update": {
-                k: self.updater.state[k]
-                for k in ("available", "latest", "status", "progress", "total", "error")
-            },
         }

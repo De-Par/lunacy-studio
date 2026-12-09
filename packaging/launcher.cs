@@ -25,7 +25,7 @@ static class Launcher
         string main = Path.Combine(root, "app", "studio", "main.py");
         if (!File.Exists(py) || !File.Exists(main))
         {
-            MessageBox.Show("Не хватает файлов программы. Переустановите Lunacy Studio с github.com/ninezeroshine/lunacy-studio.",
+            MessageBox.Show("Не хватает файлов программы. Переустановите Lunacy Studio или распакуйте архив целиком.",
                 "Lunacy Studio", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }

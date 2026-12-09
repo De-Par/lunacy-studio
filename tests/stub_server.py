@@ -22,7 +22,6 @@ def start(port=47801, block_delay=0.002):
     tmp = tempfile.mkdtemp(prefix="studio-stub-")
     os.environ["APPDATA"] = tmp  # store.DATA_DIR считается при импорте - до него
     os.environ["LUNACY_DATA_DIR"] = os.path.join(tmp, "LunacyStudio")
-    os.environ["LUNACY_NO_UPDATE"] = "1"  # заглушка не ходит на GitHub
     logging.basicConfig(
         filename=os.path.join(tmp, "studio.log"),
         level=logging.INFO,

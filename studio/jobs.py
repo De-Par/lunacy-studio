@@ -1,4 +1,4 @@
-"""Одна фоновая операция с прогрессом и запретом старта во время обновления"""
+"""Одна фоновая операция с прогрессом и защитой от параллельного запуска"""
 
 import logging
 import threading
@@ -12,7 +12,6 @@ log = logging.getLogger(__name__)
 class BackgroundJob:
     def __init__(self):
         self.lock = threading.Lock()
-        self.blocked = lambda: False  # идет обновление: Studio вот-вот закроется
         self.state = {"name": None, "progress": 0, "total": 0, "status": "idle", "message": ""}
 
     def start(self, name, fn, kind=None):
@@ -20,10 +19,6 @@ class BackgroundJob:
         with self.lock:
             if self.state["status"] == "running":
                 raise RuntimeError(f"уже идёт: {self.state['name']}")
-            if self.blocked():
-                raise RuntimeError(
-                    "идёт обновление программы: Studio скоро перезапустится, повтори после этого"
-                )
             self.state = {
                 "name": name,
                 "kind": kind,

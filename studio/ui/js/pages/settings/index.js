@@ -86,8 +86,6 @@ export default {
       on($("#cDev", r), "click", "#devTime", (e, b) => syncTime(b)),
       on($("#cApp", r), "change", "#autostart", (e, el) => setAutostart(el)),
       on($("#cApp", r), "change", "#expOn", (e, el) => setExperimental(el)),
-      on($("#cApp", r), "change", "#updAuto", (e, el) => setUpdAuto(el)),
-      on($("#cApp", r), "click", "#updCheck", (e, el) => checkUpdate(el)),
       on($("#cApp", r), "change", "#flashSel", (e, el) => { local.set("flashSelect", el.checked); setMsg($("#appMsg", r), el.checked ? "Выбранная клавиша будет вспыхивать на клавиатуре" : "Вспышка выключена", "ok"); }),
       on($("#cApp", r), "click", "[data-motion]", (e, b) => {
         local.set("motion", b.dataset.motion); applyMotion(b.dataset.motion);
@@ -456,21 +454,11 @@ function renderApp() {
         <span class="d" id="macPermissions">${permissionText(store.status?.permissions || store.server.permissions)}</span>
       </div>` : ""}
       <div class="divider"></div>
-      <h3>Обновления</h3>
-      <div class="set-row">
-        <span class="t" id="t-upd">Проверять обновления на GitHub</span><span class="d" id="d-upd">Раз в 6 часов Studio спрашивает GitHub, вышла ли новая версия. Ничего, кроме этого запроса, не уходит. Ставится обновление только по твоей кнопке</span>
-        <label class="toggle"><input type="checkbox" id="updAuto" aria-labelledby="t-upd" aria-describedby="d-upd" ${store.server.updates?.auto !== false ? "checked" : ""}><i></i></label>
-      </div>
-      <div class="set-row">
-        <span class="t">Версия ${esc(store.server.version || "")}</span><span class="d" id="updState">${esc(updText(store.status?.update))}</span>
-        <button class="btn small" id="updCheck">${icon("refresh")}Проверить сейчас</button>
-      </div>
-      <div class="divider"></div>
       <h3>О программе</h3>
       <dl class="device about">
         <dt>Программа</dt><dd>Lunacy Studio ${esc(store.server.version || "")} — неофициальная программа, не связана с производителем клавиатуры. Локальный сервис, адрес 127.0.0.1:47800</dd>
-        <dt>Исходники</dt><dd><a href="https://github.com/ninezeroshine/lunacy-studio" target="_blank" rel="noopener">github.com/ninezeroshine/lunacy-studio</a> · лицензия MIT</dd>
-        <dt>Данные</dt><dd>${esc(store.server.platform?.data_dir || "%APPDATA%\\LunacyStudio")} — настройка, профили, «Мои видео», миниатюры слотов, журнал studio.log. Обновление их не трогает. ${store.server.platform?.name === "macOS" ? "Перед удалением приложения выключи автозапуск в настройках." : "Удаление снимает только автозапуск."}</dd>
+        <dt>Лицензия</dt><dd>MIT</dd>
+        <dt>Данные</dt><dd>${esc(store.server.platform?.data_dir || "%APPDATA%\\LunacyStudio")} — настройка, профили, «Мои видео», миниатюры слотов, журнал studio.log. ${store.server.platform?.name === "macOS" ? "Перед удалением приложения выключи автозапуск в настройках." : "Удаление снимает только автозапуск."}</dd>
         <dt>Прошивка</dt><dd>${store.server.device?.firmware ? esc(store.server.device.firmware) : `<span class="muted">появится при подключении</span>`}</dd>
       </dl>
     </div>`;
@@ -478,27 +466,6 @@ function renderApp() {
 
 function permissionText(p) {
   return `Универсальный доступ: ${p?.accessibility ? "разрешён" : "нужен для сочетаний"}. Запись экрана: ${p?.screen_capture ? "разрешена" : "нужна для Ambilight"}.`;
-}
-
-function updText(u) {
-  if (!u) return "Ещё не проверяли";
-  if (u.status === "checking") return "Проверяю…";
-  if (u.error) return u.error;
-  if (u.available) return `Вышла версия ${u.latest} — кнопка «Обновление» в шапке`;
-  return u.latest ? "Это последняя версия" : "Ещё не проверяли";
-}
-
-async function checkUpdate(btn) {
-  const out = $("#updState", v.root);
-  btn.classList.add("busy"); out.textContent = "Проверяю…";
-  try { const u = await post("/api/update/check", {}); if (!v) return; out.textContent = updText(u); }
-  catch (e) { if (v) out.textContent = e.message; }
-  btn?.classList.remove("busy");
-}
-
-async function setUpdAuto(el) {
-  try { const u = await post("/api/update/settings", { auto: el.checked }); store.server.updates = { auto: u.auto }; }
-  catch (e) { el.checked = !el.checked; toast(e.message, { kind: "err" }); }
 }
 
 async function setExperimental(el) {
