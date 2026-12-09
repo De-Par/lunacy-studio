@@ -27,9 +27,13 @@ class PlatformTests(unittest.TestCase):
     def test_data_directory(self):
         with patch.dict(os.environ, {"LUNACY_DATA_DIR": "/tmp/lunacy-isolated"}):
             self.assertEqual(paths.data_dir(), os.path.abspath("/tmp/lunacy-isolated"))
-        with patch.dict(os.environ, {}, clear=True), patch.object(paths, "IS_MACOS", True):
+        with (
+            patch.dict(os.environ, {"LUNACY_DATA_DIR": ""}),
+            patch.object(paths, "IS_MACOS", True),
+        ):
             self.assertEqual(
-                paths.data_dir(), os.path.expanduser("~/Library/Application Support/LunacyStudio")
+                pathlib.Path(paths.data_dir()),
+                pathlib.Path.home() / "Library" / "Application Support" / "LunacyStudio",
             )
 
     def test_hid_selection_uses_usage_page_and_interface(self):
