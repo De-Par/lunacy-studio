@@ -21,7 +21,7 @@
 | Macros | Record keystrokes or create from text, edit timing, preview playback |
 | Lighting | 20 built-in effects, per-key colors, shortcut hints, layout flashes and Ambilight |
 | Display | Videos, GIFs, images, drawing, 12 animated patterns and a saved media library |
-| Signals | Focus timer, Claude Code attention cues and a key-press heatmap |
+| Signals | Focus timer, layout-change cues with custom colors and duration, and a key-press heatmap |
 | Profiles | Save, export and move your setup to another computer |
 
 The interface is currently in Russian. Data stays on your computer. The app can check GitHub for a new release every six hours; this check can be disabled.
@@ -63,7 +63,7 @@ Key and macro edits stay in a draft until **«Записать в клавиат
 
 Installed Windows copies download updates, verify SHA-256 and restart. Portable Windows copies and Mac apps are updated by quitting Studio and replacing the application files. Mac downloads match the running architecture. Updates preserve your data.
 
-Data lives in `%APPDATA%\LunacyStudio` on Windows and `~/Library/Application Support/LunacyStudio` on macOS. This includes profiles, the media library and `studio.log`. Before deleting a portable or Mac app, disable autostart and Claude Code integration in its settings. The Windows uninstaller removes those integrations for you.
+Data lives in `%APPDATA%\LunacyStudio` on Windows and `~/Library/Application Support/LunacyStudio` on macOS. This includes profiles, the media library and `studio.log`. Before deleting a portable or Mac app, disable autostart in its settings. The Windows uninstaller removes the autostart entry for you.
 
 Uploading to **slot 1** permanently replaces its factory animation. Use slot 2 first. Experimental screen graphics and live numbers are disabled by default because they overwrite factory images in flash memory, with no original backup available.
 
