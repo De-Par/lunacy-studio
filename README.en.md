@@ -49,6 +49,8 @@ Windows is tested with keyboard firmware 1.12. **macOS is a preview:** ARM64 and
 
 Key and macro edits stay in a draft until **«Записать в клавиатуру»** is pressed; Ctrl + S and Cmd + S also work. Closing the window leaves the service running. Use the tray or menu bar to quit it completely.
 
+The lighting idle timer turns off the LEDs after 1, 5 or 30 minutes without keyboard input while Studio is running. It works over USB and 2.4G; any keyboard press restores the lighting and reaches the active app. Mouse activity does not reset the timer. Display sleep depends on the keyboard firmware. See the [timer instructions](docs/INSTALLATION.md#выключение-подсветки-при-бездействии).
+
 ## A closer look
 
 | Keys and the Fn layer | Macro timeline |

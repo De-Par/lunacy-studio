@@ -52,9 +52,9 @@ const SLEEP_X = [97, 20, 46, 72];             // шкала 1 → 5 → 30 ми�
 export function sleep(sel) {
   const never = sel === 0, x = never ? 100 : SLEEP_X[sel];
   const steps = [
-    ["keys", "Печатаешь", "подсветка и экран горят"],
-    ["clock", never ? "Пауза любой длины" : `${SLEEP[sel].t} без нажатий`, never ? "ничего не меняется" : "клавиатура ждёт"],
-    [never ? "light" : "moon", never ? "Не гаснет" : "Гаснет", never ? "горит, пока подключена" : "первое нажатие разбудит и не напечатается"],
+    ["keys", "Печатаешь", "подсветка работает"],
+    ["clock", never ? "Пауза любой длины" : `${SLEEP[sel].t} без нажатий`, never ? "таймер выключен" : "Studio отсчитывает паузу"],
+    [never ? "light" : "moon", never ? "Не гаснет" : "Подсветка гаснет", never ? "Studio не выключает свет" : "нажатие вернет свет и попадет в приложение"],
   ];
   return `<div class="sleep">
     <div class="sleep-bar" aria-hidden="true">
@@ -65,6 +65,7 @@ export function sleep(sel) {
     <div class="sleep-stops" role="group" aria-label="Засыпать без нажатий">${[1, 2, 3, 0].map((i) =>
       `<button data-set="sleep" data-val="${i}" aria-pressed="${sel === i}" style="--x:${SLEEP_X[i]}%">${i ? SLEEP[i].t : "∞ никогда"}</button>`).join("")}</div>
     <ol class="sleep-steps">${steps.map(([ic, t, d], i) => `<li class="${i === 2 && !never ? "off" : ""}">${icon(ic)}<b>${t}</b><span>${d}</span></li>`).join("")}</ol>
+    <p class="inst-say">Таймер подсветки работает по USB и 2.4G, пока запущена Studio. Учитываются нажатия на всех клавиатурах компьютера, мышь не сбрасывает паузу. Выключение экрана зависит от прошивки.</p>
   </div>`;
 }
 

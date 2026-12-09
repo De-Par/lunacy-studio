@@ -24,7 +24,7 @@ const STEPS = { keymap: "раскладка", macros: "макросы", lighting
 const MOTION = [{ id: "", label: "По системе" }, { id: "full", label: "Всегда полное" }, { id: "reduce", label: "Уменьшенное" }];
 
 const KB_NOTE = "Клавиатура не сообщает текущие значения: показаны последние записанные отсюда.";
-const KB_SCALES = "Шкалы сна и антидребезга взяты из кода фирменной программы и на клавиатуре пока не проверены.";
+const KB_SCALES = "Таймер подсветки поддерживается Studio. Аппаратные шкалы сна и антидребезга на клавиатуре пока не проверены.";
 
 let v = null;
 
@@ -143,7 +143,7 @@ function renderKb() {
           ${VZ.locks(s)}<p class="inst-say">Нажми на сочетание, чтобы заблокировать его. Пригодится в играх.</p></section>
         <section class="inst" aria-labelledby="iFn"><header><h3 id="iFn">Режим Fn</h3><span class="inst-v">${VZ.FN_MODES[s.fn_mode]?.t || ""}</span></header>
           ${VZ.fnModes(s.fn_mode)}</section>
-        <section class="inst" aria-labelledby="iSleep"><header><h3 id="iSleep">Сон без нажатий</h3><span class="inst-v">${VZ.SLEEP[s.sleep]?.t || ""}</span></header>
+        <section class="inst" aria-labelledby="iSleep"><header><h3 id="iSleep">Выключение подсветки</h3><span class="inst-v">${VZ.SLEEP[s.sleep]?.t || ""}</span></header>
           ${VZ.sleep(s.sleep)}</section>
         <section class="inst" aria-labelledby="iDb"><header><h3 id="iDb">Антидребезг</h3><span class="inst-v">уровень ${s.debounce + 1}</span></header>
           ${VZ.debounce(s.debounce)}${VZ.levels(s.debounce)}<p class="inst-say" id="dbNote">${VZ.debounceSay(s.debounce)}</p></section>
