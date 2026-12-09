@@ -55,7 +55,7 @@ class LightingModeTests(unittest.TestCase):
         self.assertEqual(self.engine._draw(time.monotonic() + 2), 0)
         self.dm.kb.live.assert_not_called()
         self.assertTrue(self.store.get("smart", "hints"))
-        self.assertTrue(self.store.get("smart", "claude"))
+        self.assertTrue(self.store.get("smart", "layout_flash"))
 
     def test_effect_disables_solid_and_preview_and_persists_switch(self):
         self.engine.show_preview({1: (1, 2, 3)}, seconds=5)

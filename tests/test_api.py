@@ -50,55 +50,6 @@ ORIG = call("/api/state")["profile"]  # подсветку и экран вер�
 st = call("/api/status")
 check("клавиатура подключена", st["connected"], st.get("error") or "")
 
-call("/api/claude", {"event": "attention"})
-time.sleep(0.6)
-lv = overlay()
-check("Claude ждёт ответа → живой слой", lv["overlay"] == "Claude Code ждёт ответа", str(lv))
-call("/api/claude", {"event": "idle"})
-time.sleep(0.4)
-call("/api/claude", {"event": "done"})
-time.sleep(0.4)
-lv = overlay()
-check("Claude готово → волна", lv["overlay"] == "Claude Code: готово", str(lv))
-time.sleep(1.5)
-check("после волны слой снят", overlay()["overlay"] is None, str(overlay()))
-
-
-def raw(body):
-    return json.loads(
-        urllib.request.urlopen(
-            urllib.request.Request(  # как шлет хук: без токена
-                BASE + "/api/claude",
-                data=json.dumps(body).encode(),
-                headers={"Content-Type": "application/json"},
-            )
-        ).read()
-    )
-
-
-raw({"hook_event_name": "UserPromptSubmit", "session_id": "t5", "prompt": "x"})
-time.sleep(0.3)
-lv = overlay()
-check(
-    "хук UserPromptSubmit → работает",
-    lv["claude"] == "working" and lv["claude_event"] == "UserPromptSubmit",
-    str(lv),
-)
-raw({"hook_event_name": "StopFailure", "session_id": "t5"})
-time.sleep(0.4)
-lv = overlay()
-check(
-    "хук StopFailure → коралловый пульс",
-    lv["claude"] == "error" and lv["overlay"] == "Claude Code: ошибка",
-    str(lv),
-)
-check(
-    "неизвестное событие хука игнорируется",
-    raw({"hook_event_name": "Foo"}) == {"ok": True, "ignored": True},
-)
-time.sleep(1.4)
-raw({"hook_event_name": "SessionEnd"})
-
 
 def ctrl(down):
     if os.environ.get("LUNACY_ALLOW_REAL") == "1":
@@ -202,18 +153,6 @@ check(
     and (st["gpu"] is None or 0 <= st["gpu"] <= 100),
     str(st),
 )
-
-hk = json.loads(get("/api/claude/hooks")[2])  # только чтение настоящего settings.json
-check(
-    "статус хуков Claude Code",
-    {"installed", "partial", "path", "events", "preview"} <= set(hk),
-    hk["path"],
-)
-try:
-    urllib.request.urlopen(urllib.request.Request(BASE + "/api/claude/hooks/install", data=b"{}"))
-    check("установка хуков без токена закрыта", False)
-except urllib.error.HTTPError as e:
-    check("установка хуков без токена закрыта", e.code == 403)
 
 NAME = "Тест API"
 r = call("/api/profiles/save", {"name": NAME})
@@ -321,16 +260,6 @@ e = err("/api/profiles/import", {"format": "other", "keymap": {}})
 check("файл другого формата не импортируется", e and e[0] == 400, str(e))
 e = err("/api/profiles/import", {"lighting": {"kind": "user", "user_colors": {"5": [1, 2]}}})
 check("цвет из двух чисел отклоняется при импорте", e and e[0] == 400, str(e))
-r = json.loads(
-    urllib.request.urlopen(
-        urllib.request.Request(
-            BASE + "/api/claude",
-            data=b'{"event":"attention"}',
-            headers={"Content-Type": "text/plain"},
-        )
-    ).read()
-)
-check("хук не в JSON (простой запрос чужого сайта) игнорируется", r.get("ignored") is True, str(r))
 hdr = get("/")[1]
 check(
     "страница не встраивается в чужой сайт",

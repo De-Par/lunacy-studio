@@ -434,13 +434,13 @@ function livePreview() {
     note.textContent = "Столбики на цифровом блоке: CPU — левый, RAM — средний, GPU — правый (если видеокарта NVIDIA).";
   } else if (src === "solid") {
     v.chart.update({ annot: "сплошной цвет", annotRight: hex(store.server.profile.smart.solid_rgb) });
-    note.textContent = "Ровный фон, поверх которого видны сигналы: подсказки, язык ввода, Claude.";
+    note.textContent = "Ровный фон, поверх которого видны сигналы: подсказки, язык ввода.";
   } else if (src === "ambilight") {
     v.chart.update({ annot: "ambilight", annotRight: "цвета с экрана" });
     note.textContent = "Рабочий стол сжимается до сетки 19×6 и переходит на клавиши, около 10 раз в секунду.";
   } else {
     v.chart.update({ annot: "живая подсветка выключена", annotRight: effectName(store.server.profile.lighting.mode).toLowerCase() });
-    note.textContent = "Сейчас горит то, что сохранено в клавиатуре. Сигналы (подсказки, язык ввода, Claude) всё равно вспыхивают поверх.";
+    note.textContent = "Сейчас горит то, что сохранено в клавиатуре. Сигналы (подсказки, язык ввода) всё равно вспыхивают поверх.";
   }
   if (!store.status?.connected) note.textContent = "Клавиатура не подключена — карте нечего показывать. " + note.textContent;
 }

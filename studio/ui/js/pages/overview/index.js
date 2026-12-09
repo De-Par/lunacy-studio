@@ -1,7 +1,7 @@
 // Раздел «Обзор» - первая страница: все главное одним взглядом
 // Сверху «пульт телеметрии» (overview/rig.js, набор anatomy) - живые приборы нагрузки компьютера и темпа печати,
 // рядом клавиатура с переназначенными клавишами. Ниже плитки: печать за час, нагрузка за 5 минут, макросы,
-// подсветка, экран, фокус-таймер, Claude Code, активная программа, профили. Каждая плитка ведет в свой раздел
+// подсветка, экран, фокус-таймер, активная программа, профили. Каждая плитка ведет в свой раздел
 // Данные: /api/status (раз в секунду, уже опрашивает каркас), /api/stats?history=1 (раз в 2 с), /api/library
 import { $, $$, esc, h, on, fmt, keepFocus } from "../../core/dom.js";
 import { icon } from "../../core/icons.js";
@@ -145,7 +145,7 @@ function tile(id, go, title, ic, body) {
 
 function renderTiles() {
   const box = $("#ovTiles", v.root); if (!box) return;
-  const parts = [typingTile(), loadTile(), macrosTile(), lightTile(), screenTile(), timerTile(), claudeTile(), appTile(), profileTile()];
+  const parts = [typingTile(), loadTile(), macrosTile(), lightTile(), screenTile(), timerTile(), appTile(), profileTile()];
   // поштучно и только изменившееся: иначе раз в секунду слетал бы фокус и терялся щелчок по кнопке в плитке
   parts.forEach((html, i) => {
     const el = box.children[i];
@@ -224,15 +224,6 @@ function timerTile() {
       <div><b>${t.running ? `${mm}:${ss}` : t.ringing ? "Время!" : "Не идёт"}</b><span>${t.running ? `из ${Math.round(total / 60)} мин` : "F-ряд покажет прогресс"}</span></div></div>
     <div class="row ov-act">${t.running || t.ringing ? `<button class="btn small" data-timer="cancel">${icon("stop")}Остановить</button>`
       : `<button class="btn small" data-timer="25">${icon("play")}25 мин</button><button class="btn small quiet" data-timer="50">50 мин</button>`}</div>`);
-}
-
-function claudeTile() {
-  const l = store.status?.live || {}, st = l.claude || "idle";
-  const [title, sub] = { idle: ["Не занят", "Ничего не делает"], working: ["Работает", "Клавиатура не отвлекает"], attention: ["Ждёт тебя", "Верхний ряд мигает оранжевым"],
-    done: ["Готово", "Короткая зелёная волна"], error: ["Ошибка", "Коралловый пульс по F-ряду"] }[st] || [st, ""];
-  return tile("claude", "signals", "Claude Code", "sparkle", `
-    <div class="ov-state" data-s="${esc(st)}"><i></i><div><b>${title}</b><span>${sub}</span></div></div>
-    <p class="ov-sub">${l.claude_at ? `Последнее событие ${esc(fmt.dateTime(l.claude_at))}` : "Событий ещё не было"}</p>`);
 }
 
 function appTile() {

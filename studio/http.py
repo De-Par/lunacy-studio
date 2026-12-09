@@ -152,9 +152,7 @@ class RequestHandler(BaseHTTPRequestHandler):
         except ValueError:
             n = -1
         limit = (
-            64 * 1024
-            if path == "/api/claude"
-            else 30 * 1024 * 1024
+            30 * 1024 * 1024
             if path == "/api/screen/upload"
             else FRAMES_LIMIT
             if path in ("/api/screen/upload_frames", "/api/library/save")
@@ -162,33 +160,15 @@ class RequestHandler(BaseHTTPRequestHandler):
         )
         if not 0 <= n <= limit:
             self.close_connection = True
-            if (
-                path == "/api/claude"
-            ):  # хук шлет пару килобайт; большее не читаем и Claude Code не ругаем
-                return self._send(200, {"ok": True, "ignored": True})
             return self._send(
                 413,
                 {"error": "запрос слишком большой" if n > limit else "неверная длина запроса"},
             )
-        if path != "/api/claude" and self.headers.get("X-Studio-Token") != self.server.token:
+        if self.headers.get("X-Studio-Token") != self.server.token:
             self.close_connection = True  # без токена тело даже не читаем
             return self._send(403, {"error": "нет токена"})
         body = self.rfile.read(n) if n else b""
         try:
-            if (
-                path == "/api/claude"
-            ):  # хуки Claude Code: без токена, умеет только мигать подсветкой
-                # JSON заставляет браузер спросить разрешение (OPTIONS - отказ): чужой сайт сюда не достучится
-                if (
-                    self.headers.get("Content-Type", "").split(";")[0].strip().lower()
-                    != "application/json"
-                ):
-                    return self._send(200, {"ok": True, "ignored": True})
-                try:
-                    payload = json.loads(body or b"{}")
-                except ValueError:
-                    return self._send(200, {"ok": True, "ignored": True})
-                return self._send(200, self.server.routes.post[path](payload))
             if path in self.server.routes.binary:
                 return self._send(200, self.server.routes.binary[path](body, self.headers))
             fn = self.server.routes.post.get(path)

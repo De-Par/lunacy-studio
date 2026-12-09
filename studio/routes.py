@@ -52,7 +52,6 @@ def bind_routes(app):
             "/api/stats": app.signals.stats,
             "/api/live/frame": app.signals.frame,
             "/api/screen/backgrounds": app.screen.backgrounds,
-            "/api/claude/hooks": app.signals.hooks_status,
             "/api/screen/graphics": app.screen.graphics,
             "/api/library": app.media.list,
             "/api/update": app.system.update,
@@ -92,9 +91,6 @@ def bind_routes(app):
             "/api/update/check": app.system.update_check,
             "/api/update/install": app.system.update_install,
             "/api/update/settings": app.system.update_settings,
-            "/api/claude/hooks/install": app.signals.install_hooks,
-            "/api/claude/hooks/uninstall": app.signals.uninstall_hooks,
-            "/api/claude": app.signals.claude_event,
         },
         binary={
             "/api/screen/upload": upload_file,

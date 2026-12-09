@@ -1,8 +1,7 @@
-"""Живые сигналы, таймер, статистика и интеграция Claude Code"""
+"""Живые сигналы, таймер и статистика"""
 
 import datetime
-import os
-from .. import profiles, keys, claude_hooks
+from .. import profiles, keys
 from .lighting import LIGHT_INDICES
 
 
@@ -50,7 +49,7 @@ class SignalService:
 
     def configure(self, payload):
         s = self.store.get("smart")
-        for k in ("hints", "layout_flash", "claude", "heatmap_count"):
+        for k in ("hints", "layout_flash", "heatmap_count"):
             if k in payload:
                 s[k] = bool(payload[k])
         if "hint_delay_ms" in payload:
@@ -84,40 +83,3 @@ class SignalService:
             self.store.data["heatmap_since"] = datetime.date.today().isoformat()
             self.store.save()
         return {"ok": True}
-
-    def claude_event(self, payload):
-        """Сырой JSON хука Claude Code ({"hook_event_name": ...}) или старый {"event": ...}
-        Неизвестное не ошибка: Claude Code не должен видеть отказов"""
-        if not isinstance(payload, dict):
-            return {"ok": True, "ignored": True}
-        if "hook_event_name" in payload:
-            known, state = claude_hooks.state_for(payload)
-            if not known:
-                return {"ok": True, "ignored": True}
-            if state is None:  # например, Notification idle_prompt: состояние не меняем
-                self.engine.claude_seen(payload["hook_event_name"])
-                return {"ok": True}
-            self.engine.claude_event(state, payload["hook_event_name"])
-            return {"ok": True}
-        try:
-            self.engine.claude_event(str(payload.get("event", "")))
-        except ValueError:
-            return {"ok": True, "ignored": True}
-        return {"ok": True}
-
-    def hooks_status(self, q=None):
-        return claude_hooks.status()
-
-    def install_hooks(self, payload):
-        r = claude_hooks.install()
-        r["message"] = ("Подключено к Claude Code" if r["added"] else "Уже подключено") + (
-            f"; прежний файл сохранён как {os.path.basename(r['backup'])}" if r["backup"] else ""
-        )
-        return r
-
-    def uninstall_hooks(self, payload):
-        r = claude_hooks.uninstall()
-        r["message"] = (
-            "Отключено от Claude Code" if r["removed"] else "Хуков Lunacy Studio в настройках нет"
-        )
-        return r

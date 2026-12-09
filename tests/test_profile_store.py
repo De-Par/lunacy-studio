@@ -118,21 +118,33 @@ except Exception:
 s.set("новое", "active_profile")
 check("после сбоя запись снова работает", s.get("active_profile") == "новое")
 
-from studio import claude_hooks as CH  # noqa: E402
-
-hp = os.path.join(tempfile.mkdtemp(), "settings.json")
-with open(hp, "w", encoding="utf-8") as f:
-    json.dump({"hooks": {"Stop": 5, "Notification": [1, {"hooks": 3}]}}, f)
-st = CH.status(hp)
+p = fresh()
+original = {
+    "keymap": {"base": {"55": {"type": "key", "hid": 41}}, "fn": {}},
+    "macros": [{"name": "Текст", "actions": []}],
+    "lighting": {"kind": "user", "user_colors": {"1": [10, 20, 30]}},
+    "smart": {"hints": False, "layout_flash": False, "software": None, "retired_signal": True},
+}
+with open(p, "w", encoding="utf-8") as f:
+    json.dump(original, f)
+s = Store(p)
+check("устаревший сигнал исключен из настройки", "retired_signal" not in s.get("smart"))
 check(
-    "чужой settings.json странной формы не ломает статус",
-    st["installed"] is False and st["error"] is None,
-    st,
+    "очистка сигналов сохраняет остальные настройки",
+    s.get("keymap") == original["keymap"]
+    and s.get("macros") == original["macros"]
+    and s.get("lighting", "user_colors") == original["lighting"]["user_colors"]
+    and s.get("smart", "hints") is False
+    and s.get("smart", "layout_flash") is False
+    and s.get("smart", "software") is None,
 )
-check(
-    "папка вместо файла — ошибка в поле, не исключение",
-    CH.status(os.path.dirname(hp))["error"] is not None,
-)
+s.save()
+with open(p, encoding="utf-8") as f:
+    saved = json.load(f)
+check("устаревший сигнал не возвращается после сохранения", "retired_signal" not in saved["smart"])
+with open(s.bak, encoding="utf-8") as f:
+    backup = json.load(f)
+check("очистка сохраняет исходный файл в резервной копии", backup == original)
 
 print(f"\nитог: {ok} ок, {fail} провалов")
 sys.exit(1 if fail else 0)

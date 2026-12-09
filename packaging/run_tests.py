@@ -36,7 +36,6 @@ def main():
                 failures.append(name)
 
         for name in (
-            "test_claude_hooks.py",
             "test_profile_store.py",
             "test_screen_graphics.py",
             "test_live_screen.py",

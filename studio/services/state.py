@@ -4,7 +4,7 @@ import os
 import platform
 import secrets
 import time
-from .. import actions, profiles, slots, graphics, claude_hooks, keys
+from .. import actions, profiles, slots, graphics, keys
 from ..live import LOAD_COLS
 from ..platforms import api as platform_api
 from ..paths import IS_MACOS, SYSTEM_NAME, data_dir
@@ -73,7 +73,6 @@ class StateService:
             "slots": slots.all_slots(),
             "graphics": graphics.status(),
             "timer": self.engine.timer_status(),
-            "claude_hooks": claude_hooks.status(),
             "screen_live": self.engine.screen.status(),
             # столбики режима «Нагрузка» снизу вверх, как их рисует live.py: превью берет их отсюда, а не копией
             "load_cols": [[k.light_index for k in col] for col in LOAD_COLS],

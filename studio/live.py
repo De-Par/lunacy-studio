@@ -9,7 +9,6 @@ import threading
 import math
 import logging
 import colorsys
-import datetime
 from contextlib import contextmanager
 from . import keys as K
 from .platforms import api as platform_api, stats as system_stats
@@ -90,8 +89,6 @@ class LiveEngine:
         self._ov = None  # подпись кадра, пока он считается
         self.flashes = []  # [(до, kind, данные)]
         self._flash_lock = threading.Lock()
-        self.claude = {"state": "idle", "since": 0.0}
-        self.claude_last = (None, None)  # (имя последнего события хука, время ISO) - для интерфейса
         self.preview = None  # (до, кадр, подпись) - превью и вспышки из интерфейса
         self._lighting_lock = threading.RLock()
         self.timer = None  # {"start": monotonic, "total": с} - фокус-таймер
@@ -105,38 +102,9 @@ class LiveEngine:
 
     # события
     def _on_key(self, vk):
-        if self.claude["state"] == "attention":
-            self.claude = {"state": "idle", "since": time.monotonic()}
         t = self.timer
         if t and time.monotonic() - t["start"] >= t["total"]:  # таймер звенит - любая клавиша гасит
             self.timer = None
-
-    def claude_event(self, event, name=None):
-        """event - состояние или старое короткое имя ({"event": "stop"}); name - исходное имя для интерфейса"""
-        now = time.monotonic()
-        state = {
-            "prompt": "working",
-            "working": "working",
-            "tool": "working",
-            "stop": "done",
-            "done": "done",
-            "notification": "attention",
-            "attention": "attention",
-            "idle": "idle",
-            "error": "error",
-        }.get(event)
-        if not state:
-            raise ValueError(f"неизвестное событие {event}")
-        self.claude_seen(name or event)
-        self.claude = {"state": state, "since": now}
-        if state in ("done", "error") and (self.store.get("smart") or {}).get(
-            "claude"
-        ):  # выключатель в «Сигналах» гасит и вспышки
-            with self._flash_lock:
-                self.flashes.append((now + 1.6, state, None))
-
-    def claude_seen(self, name):
-        self.claude_last = (name, datetime.datetime.now().isoformat(timespec="seconds"))
 
     def show_preview(self, frame, seconds=3.0, label="превью"):
         with self._lighting_lock:
@@ -248,36 +216,7 @@ class LiveEngine:
             }
             self._ov = "раскладка " + ("RU" if data == 0x0419 else "EN")
             return frame
-        if kind == "done":
-            phase = 1.0 - t / 1.6
-            frame = {}
-            for key in K.KEYS:
-                d = abs(key.col / 18 - phase)
-                frame[key.light_index] = scale((20, 255, 80), max(0.0, 1 - d * 4))
-            self._ov = "Claude Code: готово"
-            return frame
-        if kind == "error":  # короткий коралловый пульс по F-ряду и Esc
-            k = math.sin(math.pi * min(1.0, 1.0 - t / 1.6) * 2) ** 2
-            frame = {key.light_index: DIM for key in K.KEYS}
-            for key in (*F_ROW, ESC):
-                frame[key.light_index] = scale((226, 135, 122), 0.15 + 0.85 * k)
-            self._ov = "Claude Code: ошибка"
-            return frame
         return None
-
-    def _claude_attention(self, now):
-        if self.claude["state"] != "attention":
-            return None
-        if now - self.claude["since"] > 120:
-            self.claude = {"state": "idle", "since": now}
-            return None
-        k = 0.35 + 0.65 * (0.5 + 0.5 * math.sin(now * 5))
-        frame = {key.light_index: (4, 4, 6) for key in K.KEYS}
-        for key in K.KEYS:
-            if key.row == 0 or key.name == "Enter":
-                frame[key.light_index] = scale((255, 150, 0), k)
-        self._ov = "Claude Code ждёт ответа"
-        return frame
 
     def _software(self, smart, now):
         mode = smart.get("software")
@@ -330,14 +269,6 @@ class LiveEngine:
                 frame[k.light_index] = (int(r * 255), int(g * 255), int(b * 255))
         else:
             return None
-        if self.claude["state"] == "working" and smart.get("claude"):
-            phase = (now * 0.8) % 1.0
-            for k in K.KEYS:
-                if k.row == 0:
-                    d = min(abs(k.col / 18 - phase), 1 - abs(k.col / 18 - phase))
-                    frame[k.light_index] = mix(
-                        frame[k.light_index], (255, 140, 0), max(0.0, 1 - d * 6)
-                    )
         self._ov = {
             "solid": "сплошной цвет",
             "heatmap": "тепловая карта",
@@ -393,7 +324,6 @@ class LiveEngine:
                 frame = (
                     self._hints(smart)
                     or self._flash(now)
-                    or (self._claude_attention(now) if smart.get("claude") else None)
                     or self._timer(now)
                     or self._software(smart, now)
                 )
@@ -447,8 +377,5 @@ class LiveEngine:
             "lang": "RU"
             if self.lang == 0x0419
             else ("EN" if self.lang == 0x0409 else hex(self.lang)),
-            "claude": self.claude["state"],
-            "claude_event": self.claude_last[0],
-            "claude_at": self.claude_last[1],
             "timer": self.timer_status(),
         }

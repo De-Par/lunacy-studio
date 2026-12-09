@@ -224,12 +224,6 @@ dialog.dlg.wide { width: min(560px, calc(100vw - 32px)); }
 .hk-list button:hover { background: var(--ink-3); }
 .hk-list kbd { font: 600 11.5px var(--font-ui); color: var(--silver-bright); padding: 2px 6px; border-radius: 4px; border: 1px solid var(--line-strong); border-bottom-width: 2px; background: var(--ink-0); }
 .hk-list i { width: 8px; height: 8px; border-radius: 50%; }
-.claude-state { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--ink-0); border: 1px solid var(--line); }
-.claude-state .lamp { width: 10px; height: 10px; border-radius: 50%; background: var(--silver-faint); }
-.claude-state[data-s="working"] .lamp { background: var(--warn); animation: blink 1.2s ease-in-out infinite; }
-.claude-state[data-s="attention"] .lamp { background: var(--gold); animation: blink .7s ease-in-out infinite; }
-.claude-state[data-s="done"] .lamp { background: var(--ok); }
-.claude-state[data-s="error"] .lamp { background: var(--danger); }
 .timer-face { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 18px; align-items: center; }
 .timer-face > svg { width: 124px; height: 124px; }   /* только циферблат: иконки в кнопках не трогаем */
 .timer-face .track { fill: none; stroke: var(--ink-4); stroke-width: 6; }
@@ -243,7 +237,6 @@ dialog.dlg.wide { width: min(560px, calc(100vw - 32px)); }
 .seg .seg-input .input.num { width: 64px; height: 28px; }
 .heat-scale { display: inline-flex; align-items: center; gap: 8px; font: 500 11px var(--font-note); color: var(--silver-faint); letter-spacing: .02em; }
 .heat-scale i { width: 120px; height: 6px; border-radius: 3px; background: linear-gradient(90deg, rgb(8 12 70), rgb(0 120 255), rgb(0 230 140), rgb(235 230 0), rgb(255 40 0)); }
-.claude-state b { font-weight: 600; color: var(--silver-bright); }
 .timer-face .stack.tight { gap: 10px; justify-items: start; }
 
 /* Настройки */
@@ -605,16 +598,6 @@ dialog.dlg.wide { width: min(560px, calc(100vw - 32px)); }
 /* язык: теплая вспышка, пауза, холодная */
 .demo-strip.lang kbd { animation: lang 4.4s var(--ease) infinite; animation-delay: calc(var(--i) * 30ms); }
 @keyframes lang { 0%, 8% { background: #dfe3ec; box-shadow: none; } 14%, 34% { background: #ffc2a8; box-shadow: 0 0 12px #ff5a1e; } 42%, 54% { background: #dfe3ec; box-shadow: none; } 62%, 82% { background: #b8d0ff; box-shadow: 0 0 12px #1e6eff; } 92%, 100% { background: #dfe3ec; box-shadow: none; } }
-/* Claude Code: полоска повторяет текущее состояние */
-.demo-strip.claude kbd.esc, .demo-strip.claude kbd.ent { flex: 1.5 1 0; }
-.demo-strip.claude.s-working kbd.f { animation: cc-wave 1.8s linear infinite; animation-delay: calc(var(--i) * 90ms); }
-@keyframes cc-wave { 0%, 100% { background: #dfe3ec; box-shadow: none; } 20% { background: #b9c8f5; box-shadow: 0 0 10px #6f8fe6; } 40% { background: #dfe3ec; box-shadow: none; } }
-.demo-strip.claude.s-attention kbd:is(.f, .ent) { animation: cc-blink 1s steps(1) infinite; }
-@keyframes cc-blink { 50% { background: #ffe0a3; box-shadow: 0 0 12px #ffb52e; } }
-.demo-strip.claude.s-done kbd.f { animation: cc-done 2.4s var(--ease) infinite; animation-delay: calc(var(--i) * 60ms); }
-@keyframes cc-done { 0%, 100% { background: #dfe3ec; box-shadow: none; } 25%, 45% { background: #b9f0d2; box-shadow: 0 0 10px #2fd27a; } 70% { background: #dfe3ec; box-shadow: none; } }
-.demo-strip.claude.s-error kbd { animation: cc-err 1.6s var(--ease) infinite; }
-@keyframes cc-err { 0%, 100% { background: #dfe3ec; box-shadow: none; } 30% { background: #ffc9c2; box-shadow: 0 0 10px #e2877a; } }
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) .demo-strip kbd { animation: none !important; } }
 :root[data-motion="reduce"] .demo-strip kbd { animation: none !important; }
 
@@ -855,9 +838,9 @@ button.key-toggle:active { transform: translateY(1px); }
 .ov-load-l { font-size: 12px; color: var(--silver-dim); }
 .ov-load b { font: 600 13px/1 var(--font-ui); color: var(--silver-bright); text-align: right; font-variant-numeric: tabular-nums; }
 
-.ov-light, .ov-screen, .ov-timer, .ov-state { display: flex; align-items: center; gap: 14px; }
-.ov-light b, .ov-screen b, .ov-timer b, .ov-state b { display: block; font: 600 16px/1.2 var(--font-ui); color: var(--silver-bright); }
-.ov-light span, .ov-screen span, .ov-timer span, .ov-state span { display: block; font-size: 12.5px; color: var(--silver-dim); }
+.ov-light, .ov-screen, .ov-timer { display: flex; align-items: center; gap: 14px; }
+.ov-light b, .ov-screen b, .ov-timer b { display: block; font: 600 16px/1.2 var(--font-ui); color: var(--silver-bright); }
+.ov-light span, .ov-screen span, .ov-timer span { display: block; font-size: 12.5px; color: var(--silver-dim); }
 .ov-swatch { width: 44px; height: 44px; border-radius: 10px; background: var(--c); box-shadow: 0 0 22px -4px var(--c), inset 0 0 0 1px rgba(255, 255, 255, .18); flex: none; }
 .ov-swatch.rainbow { --c: #7f8cff; background: conic-gradient(#ff3d6e, #ffd23d, #6bff9e, #3df2ff, #6f8fe6, #ff3df2, #ff3d6e); }
 .ov-pips { display: flex; align-items: center; gap: 4px; }
@@ -871,14 +854,8 @@ button.key-toggle:active { transform: translateY(1px); }
 .ov-timer .trk { fill: none; stroke: var(--ink-0); stroke-width: 6; }
 .ov-timer .arc { fill: none; stroke: var(--gold); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset 1s linear; }
 .ov-act { gap: 6px; }
-.ov-state i { width: 14px; height: 14px; border-radius: 50%; flex: none; background: var(--silver-faint); box-shadow: 0 0 0 4px rgba(120, 131, 159, .15); }
-.ov-state[data-s="working"] i { background: #6f8fe6; box-shadow: 0 0 0 4px rgba(111, 143, 230, .18); animation: ov-breath 1.8s ease-in-out infinite; }
-.ov-state[data-s="attention"] i { background: var(--warn); box-shadow: 0 0 0 4px rgba(230, 181, 110, .2); animation: ov-breath .9s ease-in-out infinite; }
-.ov-state[data-s="done"] i { background: var(--ok); box-shadow: 0 0 0 4px rgba(143, 211, 181, .18); }
-.ov-state[data-s="error"] i { background: var(--danger); box-shadow: 0 0 0 4px var(--danger-wash); }
-@keyframes ov-breath { 50% { opacity: .45; } }
 .ov-lang { display: flex; align-items: center; gap: 6px; }
 .ov-lang span { display: inline-grid; place-items: center; width: 40px; height: 30px; border-radius: 6px; background: var(--ink-0); color: var(--silver-faint); font: 600 12.5px/1 var(--font-ui); border-bottom: 2px solid var(--ink-1); }
 .ov-lang span.on { background: #e8ecf5; color: #1a2033; border-bottom-color: #aeb6c9; }
 .ov-lang small { margin-left: 6px; font-size: 12px; color: var(--silver-faint); }
-@media (prefers-reduced-motion: reduce) { .ov-state i { animation: none !important; } .ov-timer .arc { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ov-timer .arc { transition: none; } }

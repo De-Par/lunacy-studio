@@ -470,7 +470,7 @@ function renderApp() {
       <dl class="device about">
         <dt>Программа</dt><dd>Lunacy Studio ${esc(store.server.version || "")} — неофициальная программа, не связана с производителем клавиатуры. Локальный сервис, адрес 127.0.0.1:47800</dd>
         <dt>Исходники</dt><dd><a href="https://github.com/ninezeroshine/lunacy-studio" target="_blank" rel="noopener">github.com/ninezeroshine/lunacy-studio</a> · лицензия MIT</dd>
-        <dt>Данные</dt><dd>${esc(store.server.platform?.data_dir || "%APPDATA%\\LunacyStudio")} — настройка, профили, «Мои видео», миниатюры слотов, журнал studio.log. Обновление их не трогает. ${store.server.platform?.name === "macOS" ? "Перед удалением приложения выключи автозапуск и подключение к Claude Code в настройках." : "Удаление снимает только автозапуск и подключение к Claude Code."}</dd>
+        <dt>Данные</dt><dd>${esc(store.server.platform?.data_dir || "%APPDATA%\\LunacyStudio")} — настройка, профили, «Мои видео», миниатюры слотов, журнал studio.log. Обновление их не трогает. ${store.server.platform?.name === "macOS" ? "Перед удалением приложения выключи автозапуск в настройках." : "Удаление снимает только автозапуск."}</dd>
         <dt>Прошивка</dt><dd>${store.server.device?.firmware ? esc(store.server.device.firmware) : `<span class="muted">появится при подключении</span>`}</dd>
       </dl>
     </div>`;
@@ -540,7 +540,7 @@ async function quit(b) {
   const ok = await confirmDialog({
     title: "Выключить сервис Lunacy Studio?", danger: true, confirm: "Выключить",
     body: "Раскладка, макросы и подсветка в клавиатуре останутся, через пару секунд вернётся её собственный эффект подсветки. Запустить снова — ярлыком «Lunacy Studio». Остановится:",
-    items: ["эта страница — она перестанет отвечать", "живая подсветка, подсказчик горячих клавиш, индикатор раскладки и таймер", "сигналы Claude Code"],
+    items: ["эта страница — она перестанет отвечать", "живая подсветка, подсказчик горячих клавиш, индикатор раскладки и таймер"],
   });
   if (!ok || !v) return;
   const r = await act(b, $("#appMsg", v.root), () => post("/api/quit", {}), { busy: "Выключаю…", ok: "Сервис выключается. Запустить снова — ярлыком «Lunacy Studio»." });

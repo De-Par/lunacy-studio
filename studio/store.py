@@ -35,7 +35,6 @@ DEFAULT = {
         "hints": True,
         "hint_delay_ms": 350,
         "layout_flash": True,
-        "claude": True,
         "heatmap_count": False,
         "software": None,  # Режим: None | "heatmap" | "ambilight" | "load" | "solid"
         "solid_rgb": [40, 0, 120],
@@ -46,7 +45,7 @@ DEFAULT = {
     "active_profile": None,  # имя профиля из profiles/, который последним сохраняли или применяли
     "unsynced": None,  # запись в клавиатуру оборвалась посередине: что именно (для баннера)
     "updates": {"auto": True},  # проверять обновления на GitHub (updater.py)
-    "experimental": None,  # запись графики во флеш и «Живые числа»: None - не решали (см. server.experimental_on)
+    "experimental": None,  # запись графики во флеш и «Живые числа»: None - еще не выбирали
 }
 NULLABLE = {"settings", "heatmap_since", "active_profile", "unsynced", "experimental"}
 
@@ -114,6 +113,8 @@ class Store:
                 and isinstance(data.get(k), dict)
                 and k not in ("keymap", "heatmap", "effect_names")
             ):
+                if k == "smart":
+                    v = {field: value for field, value in v.items() if field in DEFAULT[k]}
                 self._merge(data[k], v)
             else:
                 data[k] = v

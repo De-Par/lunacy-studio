@@ -1,10 +1,10 @@
 // Раздел «Сигналы»: клавиатура подсказывает и сообщает, не отвлекая
-// Подсказчик горячих клавиш, индикатор раскладки, Claude Code, фокус-таймер, тепловая карта
+// Подсказчик горячих клавиш, индикатор раскладки, фокус-таймер, тепловая карта
 // Все это рисует сервис поверх подсветки, пока он запущен
 import { $, $$, esc, on, fmt, hex, keepFocus, fresh } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { store, local, on as onTopic } from "../core/store.js";
-import { get, post } from "../core/api.js";
+import { post } from "../core/api.js";
 import { toast, toastError, act, confirmDialog, setMsg } from "../core/feedback.js";
 import { createChart } from "../chart/keyboard-iso.js";
 import { keys, keyByHid, fullName, modifierLabel } from "../core/keydata.js";
@@ -15,14 +15,6 @@ const MOD_HIDS = { ctrl: [0xe0, 0xe4], shift: [0xe1, 0xe5], alt: [0xe2, 0xe6], w
 const MOD_LABEL = { ctrl: "Ctrl", shift: "Shift", alt: "Alt", win: "Win" };
 const comboText = (c) => c.split("+").map((m) => modifierLabel(MOD_LABEL[m] || m)).join("+");
 const keyText = (name) => ({ Right: "→", Left: "←", Up: "↑", Down: "↓", Space: "Пробел", Delete: "Del", PageUp: "PgUp", PageDown: "PgDn" })[name] || name;
-const CLAUDE = {
-  idle: ["Не занят", "Claude Code сейчас ничего не делает."],
-  working: ["Работает", "Пока Claude думает, клавиатура не отвлекает. Если включена живая подсветка, по F-ряду идёт тусклая волна."],
-  attention: ["Ждёт тебя", "Нужно разрешение или ответ: верхний ряд и Enter мигают оранжевым, пока не нажмёшь любую клавишу (до 2 минут)."],
-  done: ["Готово", "Ответ готов: короткая зелёная волна по клавиатуре."],
-  error: ["Ошибка", "Запрос оборвался: короткий коралловый пульс по F-ряду и Esc."],
-};
-
 let v = null;
 
 export default {
@@ -32,7 +24,7 @@ export default {
     const apps = store.server.hotkeys.apps;
     v = { root, ctx, view: ctx.params.view === "heat" ? "heat" : ctx.params.find ? "hk" : local.get("sigView", "hk"),
       app: apps[local.get("sigApp")] ? local.get("sigApp") : "common", combo: local.get("sigCombo", "ctrl"), held: null,
-      q: "", hooks: store.server.claude_hooks || null, timerMin: local.get("timerMin", 25) };
+      q: "", timerMin: local.get("timerMin", 25) };
     root.innerHTML = `
       <div class="page">
         <div class="page-head">
@@ -60,7 +52,6 @@ export default {
     renderCards();
     setView(v.view, true);
     if (ctx.params.find) $("#hkFind", root)?.focus(); // из палитры: «Найти сочетание клавиш»
-    get("/api/claude/hooks").then((h) => { if (v) { v.hooks = h; renderClaude(); } }).catch(() => {});
     const off = onTopic("status", (st) => { if (v) live(st); });
     return () => { off(); v.chart.destroy(); v = null; };
   },
@@ -247,7 +238,6 @@ function strip(keys, cls, label) {
 const HINT_DEMO = [["Ctrl", null, "mod"], ["A", "#3d7bff", "lit"], ["Z", "#3d7bff", "lit"], ["X", "#3d7bff", "lit"], ["C", "#3d7bff", "lit"],
   ["V", "#3d7bff", "lit"], ["S", "#2fd27a", "lit"], ["W", "#ff4a3d", "lit"], ["T", "#ffa23d", "lit"], ["F", "#2fd6d6", "lit"]];
 const LANG_DEMO = ["Й", "Ц", "У", "К", "Е", "Н", "Г", "Ш", "Щ", "З"].map((t) => [t, null, "lit"]);
-const CLAUDE_DEMO = [["Esc", null, "esc"], ...Array.from({ length: 12 }, (_, i) => [`F${i + 1}`, null, "f"]), ["Enter", null, "ent"]];
 
 function renderCards() {
   const sm = store.server.profile.smart;
@@ -270,20 +260,19 @@ function renderCards() {
         <span class="msg" data-msg="layout_flash"></span></div>
     </div></section>
 
-    <section class="panel" id="claudeCard"></section>
 
     <section class="panel" id="timerCard"></section>`;
   const cards = $("#sigCards", v.root);
   const hd = $("#hintDelay", cards);
   hd.oninput = () => { $("#hdV", cards).textContent = hd.value + " мс"; hd.style.setProperty("--p", hd.value / 10 + "%"); };
   hd.onchange = () => setSmart("hint_delay_ms", +hd.value);
-  renderClaude(); renderTimer();
+  renderTimer();
 }
 
 async function setSmart(key, val, inp) {
   const msg = $(`[data-msg="${key}"]`, v.root) || $(`[data-msg="hints"]`, v.root);
   const r = await act(null, msg, async () => { await post("/api/smart", { [key]: val }); return { message: "Сохранено" }; });
-  if (r) { store.server.profile.smart[key] = val; if (key === "hints") renderCards(); if (key === "claude") renderClaude(); }
+  if (r) { store.server.profile.smart[key] = val; if (key === "hints") renderCards(); }
   else if (inp) inp.checked = !val;
 }
 
@@ -292,10 +281,6 @@ async function cardAction(a, b) {
   switch (a) {
     case "flash-ru": return flashKeys(letters, [255, 70, 30], 1.2);
     case "flash-en": return flashKeys(letters, [30, 110, 255], 1.2);
-    case "claude-test-attention": if (claudeOff()) return; return post("/api/claude", { event: "attention" }).then(() => toast("На клавиатуре: «ждёт тебя»", { sub: "Нажми любую клавишу, чтобы погасить" })).catch(toastError);
-    case "claude-test-done": if (claudeOff()) return; return post("/api/claude", { event: "done" }).then(() => toast("На клавиатуре: «готово»")).catch(toastError);
-    case "claude-install": return installHooks(b);
-    case "claude-uninstall": return uninstallHooks(b);
     case "timer-start": return act(b, $("#timerMsg", v.root), async () => { const r = await post("/api/timer", { minutes: v.timerMin }); store.status && (store.status.timer = r.timer); renderTimer(); return { message: `Таймер на ${v.timerMin} мин` }; }, { busy: "Запускаю…" });
     case "timer-cancel": return act(b, $("#timerMsg", v.root), async () => { const r = await post("/api/timer", { cancel: true }); store.status && (store.status.timer = r.timer); renderTimer(); return { message: "Таймер остановлен" }; }, { busy: "Останавливаю…" });
     case "heat-live": {
@@ -314,61 +299,6 @@ async function cardAction(a, b) {
       }, { busy: "Обнуляю…" });
     }
   }
-}
-
-// Сигналы Claude Code
-function claudeOff() {
-  if (store.server.profile.smart.claude) return false;
-  toast("Сигналы Claude Code выключены", { sub: "Включи переключатель в этой карточке — тогда клавиатура покажет сигнал" });
-  return true;
-}
-function renderClaude() { if (v) keepFocus($("#claudeCard", v.root), renderClaudeNow); }
-function renderClaudeNow() {
-  const box = v && $("#claudeCard", v.root); if (!box) return;
-  const sm = store.server.profile.smart, hk = v.hooks, st = store.status?.live || store.server.live || {};
-  const s = st.claude || "idle", [title, desc] = CLAUDE[s] || CLAUDE.idle;
-  const hooksLine = !hk ? `<span class="note">Проверяю подключение…</span>`
-    : hk.error ? `<p class="note warn">Не удалось прочитать ${esc(hk.path)}: ${esc(hk.error)}. Файл не трогаю, пока он не исправлен.</p>`
-    : hk.installed ? `<div class="row between"><span class="tag ok">${icon("check")}Подключено</span><button class="btn small quiet" data-a="claude-uninstall">Отключить</button></div>`
-    : `<div class="row between wrap"><span class="note">${hk.partial ? "Подключено не полностью." : "Claude Code пока не знает про клавиатуру."}</span><button class="btn small primary" data-a="claude-install">${icon("link")}Подключить к Claude Code</button></div>`;
-  box.innerHTML = `<div class="panel-body stack">
-    <div class="row between"><h2>Claude Code</h2><label class="toggle"><input type="checkbox" data-smart="claude" aria-label="Сигналы Claude Code" ${sm.claude ? "checked" : ""}><i></i></label></div>
-    ${strip(CLAUDE_DEMO, `claude s-${s}${sm.claude ? "" : " off"}`, `Сейчас на клавиатуре: ${title}`)}
-    <div class="claude-state" data-s="${s}" aria-live="polite"><span class="lamp"></span><div><b>${title}</b><div class="note">${desc}</div></div>
-      ${st.claude_at ? `<span class="annot" style="margin-left:auto" data-tip="Последнее событие: ${esc(st.claude_event || "")}">${esc(fmt.dateTime(st.claude_at))}</span>` : ""}</div>
-    ${hooksLine}
-    <div class="row wrap"><span class="annot">Проверить</span>
-      <button class="btn small quiet" data-a="claude-test-attention">«Ждёт тебя»</button>
-      <button class="btn small quiet" data-a="claude-test-done">«Готово»</button></div>
-    <span class="msg" data-msg="claude"></span>
-  </div>`;
-}
-
-async function installHooks(b) {
-  let hk;
-  try { hk = v.hooks || await get("/api/claude/hooks"); }
-  catch (e) { toast(`Не удалось прочитать настройки Claude Code: ${e.message}`, { kind: "err" }); return; }
-  if (!v) return;
-  const ok = await confirmDialog({
-    title: "Подключить к Claude Code",
-    body: `В ${hk.path} добавятся хуки: при событиях Claude Code сообщает о них этому сервису на 127.0.0.1. Остальные настройки не меняются, прежний файл сохраняется рядом копией.`,
-    code: hk.preview, confirm: "Подключить",
-  });
-  if (!ok) return;
-  await act(b, $(`[data-msg="claude"]`, v.root), async () => {
-    const r = await post("/api/claude/hooks/install", {});
-    v.hooks = await get("/api/claude/hooks"); renderClaude();
-    return r;
-  }, { busy: "Подключаю…" });
-}
-async function uninstallHooks(b) {
-  const ok = await confirmDialog({ title: "Отключить от Claude Code?", body: "Наши хуки уберутся из настроек Claude Code, чужие останутся. Прежний файл сохранится копией.", confirm: "Отключить" });
-  if (!ok) return;
-  await act(b, $(`[data-msg="claude"]`, v.root), async () => {
-    const r = await post("/api/claude/hooks/uninstall", {});
-    v.hooks = await get("/api/claude/hooks"); renderClaude();
-    return { message: "Отключено" + (r.backup ? " · копия сохранена" : "") };
-  }, { busy: "Отключаю…" });
 }
 
 // фокус-таймер
@@ -416,8 +346,6 @@ function tickTimer(t) {
 
 // живые обновления из /api/status
 function live(st) {
-  const lamp = $("#claudeCard .claude-state", v.root);
-  if (lamp && lamp.dataset.s !== (st.live?.claude || "idle")) renderClaude();
   const tc = $("#timerCard", v.root);
   const t = st.timer || {}, was = tc?.dataset.busy === "1", busy = !!(t.running || t.ringing);
   if (tc) { if (was !== busy) { tc.dataset.busy = busy ? "1" : "0"; renderTimer(); } else tickTimer(t); }

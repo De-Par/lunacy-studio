@@ -76,15 +76,9 @@ def request_shutdown():
     desktop.wait_for_exit(s.get("pid", 0), is_running)
 
 
-def remove_integrations():
-    """--uninstall: перед удалением программы убрать то, что она сама прописала вне своей папки"""
-    from studio import claude_hooks
-
+def uninstall():
+    """Перед удалением программы остановить сервис и снять автозапуск"""
     request_shutdown()
-    try:
-        claude_hooks.uninstall()  # иначе каждое событие Claude Code запускало бы curl в никуда
-    except (ValueError, OSError):
-        pass  # чужой файл настроек испорчен - не трогаем
     from studio import autostart
 
     autostart.cleanup()
@@ -120,7 +114,7 @@ def main():
         request_shutdown()
         return
     if "--uninstall" in sys.argv:
-        remove_integrations()
+        uninstall()
         return
     # журнал с ротацией: 1 МБ × 3 файла, чтобы повторяющаяся ошибка не съела диск
     handler = logging.handlers.RotatingFileHandler(
