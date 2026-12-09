@@ -1,10 +1,10 @@
-// Клавиатура «как в жизни»: Lunacy In Space 98 в продуктовом ракурсе на листе атласа.
-// Камера и тела — из набора anatomy (vendor/anatomy/iso-kit.js): ортографическая проекция спереди-сверху,
-// корпус и детали — его slabOf с четырьмя тонами по направлению граней. Колпачки — усечённые пирамиды на той же
-// камере: верхушка меньше основания, видны верх, передняя и боковые грани, как у настоящих OEM-колпачков.
-// Внешний интерфейс тот же, что у chart/keyboard.js: страницы меняют один импорт.
+// Клавиатура «как в жизни»: Lunacy In Space 98 в продуктовом ракурсе на листе атласа
+// Камера и тела - из набора anatomy (vendor/anatomy/iso-kit.js): ортографическая проекция спереди-сверху,
+// корпус и детали - его slabOf с четырьмя тонами по направлению граней. Колпачки - усеченные пирамиды на той же
+// камере: верхушка меньше основания, видны верх, передняя и боковые грани, как у настоящих OEM-колпачков
+// Внешний интерфейс тот же, что у chart/keyboard.js: страницы меняют один импорт
 // Плоскость любой высоты z переводится в экран одной матрицей, поэтому подписи, дуги, созвездия и кольцо выбора
-// рисуются в координатах раскладки (store.server.keys) и сами ложатся в перспективу.
+// рисуются в координатах раскладки (store.server.keys) и сами ложатся в перспективу
 import { iso, cameraOf, roundedPlan, slabOf, cylinder, knurl } from "../../vendor/anatomy/iso-kit.js";
 import { keys, fullName } from "../core/keydata.js";
 import { reduceMotion } from "../core/dom.js";
@@ -17,8 +17,8 @@ const mk = (tag, attrs = {}, parent) => {
   return e;
 };
 
-// ---------- камера ----------
-// азимут 90°: ряды клавиш горизонтальны, к зрителю обращены грани с нормалью +y (передние); подъём 58°
+// камера
+// азимут 90°: ряды клавиш горизонтальны, к зрителю обращены грани с нормалью +y (передние); подъем 58°
 const CAM = { azimuth: 90, elevation: 58, scale: 1 / Math.sqrt(1.6), origin: [0, 0] };
 const { sinE, cosE } = cameraOf(CAM);
 const P = (x, y, z) => iso([x, y, z], CAM);
@@ -27,23 +27,23 @@ const VIEW = [0, cosE, sinE];                        // к зрителю
 const LIGHT = norm([-0.5, 0.45, 0.75]);              // свет сверху-слева-спереди
 
 const PLATE = 14;      // высота корпуса: на ней стоят колпачки
-// В фирменном XML прямоугольник клавиши — зона подписи (26 при шаге 38,4). Настоящий колпачок занимает почти весь шаг.
+// В фирменном XML прямоугольник клавиши - зона подписи (26 при шаге 38,4). Настоящий колпачок занимает почти весь шаг
 const GROW = 4.6;
 const CAP = 11;        // высота колпачка
 const TOP = PLATE + CAP;
 const TRAVEL = 3.2;    // ход клавиши
 
-// ---------- цвета настоящей клавиатуры (сняты с фирменного 98t_connected.png) ----------
+// цвета настоящей клавиатуры (сняты с фирменного 98t_connected.png)
 const COL = {
   white: { top: "url(#cap-dish-w)", sides: ["#bdbcb6", "#cbcac4", "#d8d7d2", "#e6e5e0"], line: "rgba(20,20,24,.38)" },
   dark: { top: "url(#cap-dish-d)", sides: ["#1d1e21", "#232427", "#2a2b2f", "#313236"], line: "rgba(0,0,0,.55)" },
   case: { top: "#2e2f33", sides: ["#17181a", "#1c1d20", "#222326", "#28292c"] },
 };
-// Подписи — shine-through: полупрозрачный пластик. Без подсветки серые на белых колпачках и белые на тёмных,
-// при подсветке светятся цветом подсветки (переменная --lgd на клавише), плюс мягкий ореол и свет из-под колпачка.
+// Подписи - shine-through: полупрозрачный пластик. Без подсветки серые на белых колпачках и белые на темных,
+// при подсветке светятся цветом подсветки (переменная --lgd на клавише), плюс мягкий ореол и свет из-под колпачка
 const INK_WHITE = [141, 141, 137], INK_DARK = [230, 230, 226];
 
-// тёмные колпачки — как на твоей клавиатуре
+// темные колпачки - как на твоей клавиатуре
 const DARK = new Set(["Esc", "F5", "F6", "F7", "F8", "Delete", "Home", "Backspace", "Tab", "|\\", "Caps Lock", "Enter", "Left Shift",
   "Right Shift", "Left Ctrl", "Left Win", "Left Alt", "Space", "Right Alt", "Fn", "Right Ctrl", "↑", "←", "↓", "→", "-", "+"]);
 const RU = { Q: "й", W: "ц", E: "у", R: "к", T: "е", Y: "н", U: "г", I: "ш", O: "щ", P: "з", "{[": "х", "}}": "ъ", A: "ф", S: "ы",
@@ -57,7 +57,7 @@ const WORDS = { "Caps Lock": "CAPS", "Left Shift": "SHIFT", "Right Shift": "SHIF
 const NUMPAD_ALT = { "8": "▲", "4": "◀", "6": "▶", "2": "▼", "0": "Ins", ".": "Del" };
 
 // Ракета у стрелок: контуры сняты по сетке с фотографии клавиатуры и переведены в координаты
-// раскладки (x = (px + 1.8) / 1.263, y = (py − 12.2) / 1.246; проверено по стрелке вверх с точностью до десятых).
+// раскладки (x = (px + 1.8) / 1.263, y = (py − 12.2) / 1.246; проверено по стрелке вверх с точностью до десятых)
 const ROCKET_BODY = "M591.3 131.8C586.5 134.7 580.5 144.3 578.6 157.1C577 168.4 575.5 182.8 574.7 194.1L574.2 200.8"
   + "M591.3 131.8C596 135.3 601.1 144.3 603 157.1C604.9 170 606.8 186 608.1 198.9L608.7 201.8";
 const ROCKET_FINS = "M570.4 211.7C568.3 223 564.4 231.8 554.6 240.3M571 221.3C569.1 229.4 565.2 235 560.4 239.3"
@@ -66,7 +66,7 @@ const ROCKET_BASE = "M531.9 262.3C529.2 267.9 527.9 273.5 527.6 279.1L527.6 287.
   + "M650.7 262.3C653.4 267.9 654.6 273.5 654.9 279.1L654.9 287.6C654.9 288.5 654.3 289.2 653.4 289.2L611.9 289.2"
   + "M527.6 285.6H570.4M611.9 285.6H654.9M570.4 282.3V291H588.9V282.3M592.9 282.3V291H611.9V282.3";
 
-// ---------- геометрия ----------
+// геометрия
 function norm(v) { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); }
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -80,7 +80,7 @@ function hull(pts) {
   return lo.slice(0, -1).concat(hi.slice(0, -1));
 }
 
-// Колпачок: основание plan на высоте z0, верх — вписанный план на z0+h. Возвращает пути силуэта, граней по тонам и верха.
+// Колпачок: основание plan на высоте z0, верх - вписанный план на z0+h. Возвращает пути силуэта, граней по тонам и верха
 function capSolid(base, topPlan, z0, h) {
   const B = roundedPlan(base, 4), T = roundedPlan(topPlan, 4), n = B.length;
   const cx = base.x + base.w / 2, cy = base.y + base.d / 2;
@@ -110,7 +110,7 @@ function slab(parent, plan, z, h, col, bevel = 0, cls = "") {
   return g;
 }
 
-// ---------- значки на колпачках (в плоскости верха, единицы раскладки, центр в 0,0) ----------
+// значки на колпачках (в плоскости верха, единицы раскладки, центр в 0,0)
 const ICON = {
   moon: '<path d="M1.2 -4.6A4.8 4.8 0 1 0 1.2 4.6A3.7 3.7 0 1 1 1.2 -4.6Z" class="ico-fill"/>',
   ring: (r) => `<circle r="${r}" class="ico-line"/>`,
@@ -139,7 +139,7 @@ function legendSvg(k) {
   if (n === "Delete") return at(ICON.chevrons);
   if (n === "Home") return at(ICON.pause);
   if (n === "Tab") return at(ICON.toggle);
-  // ракеты на Caps и цифровом «+» стоят на одной высоте, как на фото; рельсы под ними — в decal ниже
+  // ракеты на Caps и цифровом «+» стоят на одной высоте, как на фото; рельсы под ними - в decal ниже
   if (n === "Caps Lock") return abs(ICON.rocket, 48.5, 174.4) + word("CAPS", 8, 0.4);
   // полумесяц: круг r 8,8, срезанный правым краем колпачка
   if (n === "Enter" && k.hid === 0x28) { const r = k.x + k.w + 0.4, c = r - 4, y = cy + 3.4;
@@ -148,12 +148,12 @@ function legendSvg(k) {
   if (n === "+") return abs(ICON.sparkle, cx, 134.7) + abs(ICON.rocket, cx, 174.4);
   if (n === "-") return `<path d="M${cx - 5} ${cy}H${cx + 5}" class="ico-line"/>`;
   if (n === "Space") return `<rect x="${cx - 62}" y="${cy - 4.6}" width="25" height="9.2" rx="1.6" class="badge"/><text x="${cx - 49.5}" y="${cy + 0.2}" class="badge-t">LUNACY</text>` + word("IN SPACE", -12, 0.4, 5.8);
-  // «BACK TO SPACE» в белой рамке, снизу — залитый клин-стрелка влево, как на фото
+  // «BACK TO SPACE» в белой рамке, снизу - залитый клин-стрелка влево, как на фото
   if (n === "Backspace") return `<rect x="${k.x + 2}" y="${k.y + 0.5}" width="${k.w - 2.3}" height="${k.h - 1.9}" rx="3.4" class="ico-line"/>`
     + `<path d="M${k.x + 14.6} ${k.y + 24.8}L${k.x + 33.2} ${k.y + 19.8}V${k.y + 25.8}Z" class="ico-fill"/>` + word("BACK TO SPACE", 1.6, 1.4, 5.8);
   if (["↑", "↓", "←", "→"].includes(n)) return at(ICON[{ "↑": "up", "↓": "down", "←": "left", "→": "right" }[n]]);
   if (WORDS[n]) return word(WORDS[n]);
-  // белые: латиница крупно, кириллица/второй знак мельче справа; цвет — по месту на клавиатуре
+  // белые: латиница крупно, кириллица/второй знак мельче справа; цвет - по месту на клавиатуре
   const numpad = k.hid >= 0x53 && k.hid <= 0x63;
   let main = n, alt = "";
   if (PAIR[n]) [main, alt] = PAIR[n];
@@ -168,7 +168,7 @@ function legendSvg(k) {
 }
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-// ---------- компонент ----------
+// компонент
 export function createChart(host, opts = {}) {
   const ks = keys();
   const CASE = { x: 14, y: 17, w: 772, d: 277, r: 15 };
@@ -196,7 +196,7 @@ export function createChart(host, opts = {}) {
     <marker id="arw-${uid}" viewBox="0 0 8 8" refX="6.5" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
       <path d="M1 1.2 6.8 4 1 6.8" fill="none" stroke="var(--gold)" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/></marker>`;
 
-  // ---------- лист атласа под клавиатурой: сетка и звёзды на полу (z = 0) ----------
+  // лист атласа под клавиатурой: сетка и звезды на полу (z = 0)
   const atlas = mk("g", { class: "atlas", "aria-hidden": "true", transform: plane(0) }, svg);
   for (let x = Math.ceil(floor.x / 24) * 24; x <= floor.x + floor.w; x += 24) mk("line", { x1: x, y1: floor.y, x2: x, y2: floor.y + floor.d, class: "grid" }, atlas);
   for (let y = Math.ceil(floor.y / 24) * 24; y <= floor.y + floor.d; y += 24) mk("line", { x1: floor.x, y1: y, x2: floor.x + floor.w, y2: y, class: "grid" }, atlas);
@@ -209,12 +209,12 @@ export function createChart(host, opts = {}) {
   const annot = mk("text", { x: vb.x + 10, y: vb.y + 12, class: "plate-label" }, svg);
   const annotR = mk("text", { x: vb.x + vb.w - 10, y: vb.y + 12, class: "plate-label end" }, svg);
 
-  // ---------- корпус ----------
+  // корпус
   const body = mk("g", { class: "body", "aria-hidden": "true" }, svg);
   // мягкая тень под корпусом на листе
   mk("path", { d: path(roundedPlan({ x: CASE.x + 6, y: CASE.y + 20, w: CASE.w - 12, d: CASE.d - 6, r: 18 }, 6).map(([x, y]) => P(x, y + 8, 0))),
     class: "shadow", filter: `url(#soft-${uid})` }, body);
-  // колесо громкости: рифлёный диск с вертикальной осью, наполовину утоплен в левый бок (как на фирменной картинке)
+  // колесо громкости: рифленый диск с вертикальной осью, наполовину утоплен в левый бок (как на фирменной картинке)
   const wheel = mk("g", { class: "wheel" }, body);
   const W = cylinder(CASE.x + 7, 130.5, 17, 2.5, 9, CAM, 48, 0.6);
   mk("path", { d: W.fill, fill: "#1f2023" }, wheel);
@@ -228,7 +228,7 @@ export function createChart(host, opts = {}) {
   // разметка на корпусе: блоки верхнего ряда, разделители, ракета вокруг стрелок
   for (const b of [[22, 25, 74], [100, 25, 160], [273, 25, 158], [444, 25, 159], [692, 25, 82]]) mk("rect", { x: b[0], y: b[1], width: b[2], height: 45, rx: 4, class: "seam" }, top);
   mk("path", { d: "M22 74H774M608.4 77V198M610.6 77V198", class: "seam" }, top);
-  // ракета у стрелок, снятая с фирменной картинки 98t по сетке: на корпусе — крылья, опоры и основание с двумя соплами
+  // ракета у стрелок, снятая с фирменной картинки 98t по сетке: на корпусе - крылья, опоры и основание с двумя соплами
   mk("path", { d: ROCKET_FINS + ROCKET_BASE, class: "rocket" }, top);
   // индикаторы у Esc и экран
   for (const y of [36, 48.6, 60.8]) mk("rect", { x: 76.6, y: y - 1.3, width: 14.3, height: 2.6, rx: 1.3, class: "led" }, top);
@@ -237,7 +237,6 @@ export function createChart(host, opts = {}) {
   mk("rect", { x: 610, y: 32, width: 74, height: 32, rx: 1.5, class: "glass" }, scr);
   const scrText = mk("text", { x: 647, y: 48, class: "screen-mark" }, scr); scrText.textContent = "LUNACY";
 
-  // ---------- слои ----------
   const gGlow = mk("g", { class: "glow", filter: `url(#glow-${uid})`, transform: plane(PLATE + 0.3), "aria-hidden": "true" }, svg);
   const gBase = mk("g", { class: "base-over", transform: plane(PLATE + 0.4), "aria-hidden": "true" }, svg);
   const gKeys = mk("g", { class: "keys" }, svg);
@@ -245,7 +244,7 @@ export function createChart(host, opts = {}) {
   const gArcs = mk("g", { class: "arcs", transform: plane(TOP + 5), "aria-hidden": "true" }, svg);
   const gOver = mk("g", { class: "over", transform: plane(TOP + 1), "aria-hidden": "true" }, svg);
 
-  // ---------- клавиши: сзади вперёд ----------
+  // клавиши: сзади вперед
   const nodes = new Map();
   const order = [...ks].sort((a, b) => (a.y + a.h) - (b.y + b.h) || a.x - b.x);
   for (const k of order) {
@@ -269,12 +268,12 @@ export function createChart(host, opts = {}) {
   if (opts.interactive !== false) nodes.get(firstKey.key_index).g.setAttribute("tabindex", 0);
   else { wrap.classList.add("static"); for (const n of nodes.values()) n.g.removeAttribute("tabindex"); }
 
-  // на колпачках — нос и корпус ракеты (\|/ и Enter) и двойные рельсы старта под ракетами на Caps и цифровом «+»
+  // на колпачках - нос и корпус ракеты (\|/ и Enter) и двойные рельсы старта под ракетами на Caps и цифровом «+»
   const decal = mk("g", { transform: plane(TOP + 0.2), class: "decal", "aria-hidden": "true" }, svg);
   mk("path", { d: ROCKET_BODY, class: "rocket" }, decal);
   mk("path", { d: "M47.35 182.8V266M49.65 182.8V266M750.85 182.8V266M753.15 182.8V266", class: "rocket trail" }, decal);
 
-  // ---------- взаимодействие (как в chart/keyboard.js) ----------
+  // взаимодействие (как в chart/keyboard.js)
   let selected = null, painting = false;
   const keyOf = (target) => { const g = target.closest?.(".key"); return g ? nodes.get(+g.dataset.i) : null; };
   if (opts.interactive !== false) {
@@ -320,10 +319,10 @@ export function createChart(host, opts = {}) {
     n.g.setAttribute("tabindex", 0); n.g.focus({ preventScroll: true });
   }
 
-  // ---------- нажатие: экспоненциальное следование, вниз 25 мс, вверх 70 мс (anatomy, references/motion.md) ----------
+  // нажатие: экспоненциальное следование, вниз 25 мс, вверх 70 мс (anatomy, references/motion.md)
   const press = new Map(); let frame = 0, last = 0;
   const DY = TRAVEL * cosE;
-  // окно потеряло фокус (Alt+Tab, Win): отпускания не будет — поднимаем всё, что «зажато» на схеме
+  // окно потеряло фокус (Alt+Tab, Win): отпускания не будет - поднимаем все, что «зажато» на схеме
   function releaseAll() { for (const s of press.values()) s.held = 0; run(); }
   window.addEventListener("blur", releaseAll);
   function hold(i, seconds = Infinity) { const s = press.get(i) || { at: 0, held: 0 }; s.held = seconds; press.set(i, s); run(); }
@@ -340,7 +339,7 @@ export function createChart(host, opts = {}) {
       s.at = reduceMotion() ? want : s.at + (want - s.at) * (1 - Math.exp(-dt / (want ? .025 : .07)));
       if (Math.abs(want - s.at) < .01) s.at = want;
       n.cap.setAttribute("transform", s.at ? `translate(0 ${(DY * s.at).toFixed(2)})` : "");
-      n.halo?.setAttribute("transform", s.at ? `translate(0 ${(DY * s.at / sinE).toFixed(2)})` : ""); // ореол — в плоскости верха
+      n.halo?.setAttribute("transform", s.at ? `translate(0 ${(DY * s.at / sinE).toFixed(2)})` : ""); // ореол - в плоскости верха
       n.g.toggleAttribute("data-down", s.at > .6);
       busy ||= s.at !== want || (s.held > 0 && s.held < Infinity);
       if (!s.held && !s.at) press.delete(i);
@@ -348,7 +347,6 @@ export function createChart(host, opts = {}) {
     frame = busy ? requestAnimationFrame(tick) : 0;
   }
 
-  // ---------- состояние ----------
   const ringEl = mk("rect", { class: "ring", rx: 4 }, gBase);
   ringEl.style.display = "none";
 
@@ -452,5 +450,5 @@ export function createChart(host, opts = {}) {
   };
 }
 
-// Подписи переназначений и дуги — та же функция, что у плоской карты
+// Подписи переназначений и дуги - та же функция, что у плоской карты
 export { remapView } from "./keyboard.js";

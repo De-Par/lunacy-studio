@@ -1,17 +1,17 @@
-// Раздел «Обзор» — первая страница: всё главное одним взглядом.
-// Сверху «пульт телеметрии» (overview-rig.js, набор anatomy) — живые приборы нагрузки компьютера и темпа печати,
+// Раздел «Обзор» - первая страница: все главное одним взглядом
+// Сверху «пульт телеметрии» (overview/rig.js, набор anatomy) - живые приборы нагрузки компьютера и темпа печати,
 // рядом клавиатура с переназначенными клавишами. Ниже плитки: печать за час, нагрузка за 5 минут, макросы,
-// подсветка, экран, фокус-таймер, Claude Code, активная программа, профили. Каждая плитка ведёт в свой раздел.
-// Данные: /api/status (раз в секунду, уже опрашивает каркас), /api/stats?history=1 (раз в 2 с), /api/library.
-import { $, $$, esc, h, on, fmt, keepFocus } from "../core/dom.js";
-import { icon } from "../core/icons.js";
-import { store, on as subscribe } from "../core/store.js";
-import { get, post } from "../core/api.js";
-import { toast, toastError } from "../core/feedback.js";
-import { ensureIsoCss } from "../core/iso-theme.js";
-import { createChart } from "../chart/real.js";
-import { keyByIndex, macroBytes, MACRO_LIMIT } from "../core/keydata.js";
-import { mountRig } from "./overview-rig.js";
+// подсветка, экран, фокус-таймер, Claude Code, активная программа, профили. Каждая плитка ведет в свой раздел
+// Данные: /api/status (раз в секунду, уже опрашивает каркас), /api/stats?history=1 (раз в 2 с), /api/library
+import { $, $$, esc, h, on, fmt, keepFocus } from "../../core/dom.js";
+import { icon } from "../../core/icons.js";
+import { store, on as subscribe } from "../../core/store.js";
+import { get, post } from "../../core/api.js";
+import { toast, toastError } from "../../core/feedback.js";
+import { ensureIsoCss } from "../../core/iso-theme.js";
+import { createChart } from "../../chart/keyboard-iso.js";
+import { keyByIndex, macroBytes, MACRO_LIMIT } from "../../core/keydata.js";
+import { mountRig } from "./rig.js";
 
 let v = null;
 const loadHist = { t: [], cpu: [], gpu: [], ram: [] };     // последняя история с сервиса: переживает уход со страницы
@@ -46,7 +46,7 @@ export default {
         </div>
         <div class="ov-tiles" id="ovTiles"></div>
       </div>`;
-    // клавиатура: переназначенные клавиши золотом, Fn-слой — серебром
+    // клавиатура: переназначенные клавиши золотом, Fn-слой - серебром
     v.chart = createChart($("#ovKbChart", root), { compact: true, interactive: false, persist: false, label: "Переназначенные клавиши" });
     v.rig = mountRig($("#ovRig", root));
 
@@ -66,7 +66,6 @@ export default {
   },
 };
 
-// ---------- данные ----------
 async function pollStats() {
   const cur = v;
   try {
@@ -88,7 +87,7 @@ function onStatus(st) {
   renderHead(); renderTiles();
 }
 
-// ---------- шапка ----------
+// шапка
 function renderHead() {
   const h = new Date().getHours();
   $("#ovHello", v.root).textContent = h < 5 ? "Доброй ночи" : h < 12 ? "Доброе утро" : h < 18 ? "Добрый день" : "Добрый вечер";
@@ -104,7 +103,7 @@ function renderHead() {
   const c = $("#ovChips", v.root); if (c.innerHTML !== chips) c.innerHTML = chips;
 }
 
-// ---------- пульт ----------
+// пульт
 function renderRig() {
   const s = v.stats;
   const ramTotal = s?.ram_total_gb, vramTotal = s?.vram_total_gb;
@@ -124,7 +123,7 @@ function renderRig() {
   const box = $("#ovLegend", v.root); if (box.innerHTML !== html) box.innerHTML = html;
 }
 
-// ---------- клавиатура ----------
+// клавиатура
 function renderKb() {
   const km = store.server.profile.keymap || {}, fills = new Map();
   let base = 0, fn = 0;
@@ -138,7 +137,7 @@ function renderKb() {
     <div class="ov-fact"><i class="ov-dot hollow"></i><b>${macros}</b><span>${fmt.plural(macros, "макрос", "макроса", "макросов")}${trig ? `, ${trig} на сочетаниях` : ""}</span></div>`;
 }
 
-// ---------- плитки ----------
+// плитки
 function tile(id, go, title, ic, body) {
   return `<article class="panel ov-tile ov-link" data-tile="${id}" data-go="${go}" tabindex="0" aria-label="${esc(title)} — открыть раздел">
     <div class="ov-tile-h">${icon(ic)}<h3>${title}</h3><span class="ov-more">${icon("right")}</span></div>${body}</article>`;
@@ -259,7 +258,7 @@ async function timer(el) {
   } catch (e) { toastError(e); }
 }
 
-// ---------- график-строка: одна серия, без легенды, наведение показывает значение ----------
+// график-строка: одна серия, без легенды, наведение показывает значение
 function spark(arr, { max = 100, unit = "", label = "", ago, agoUnit = "", small = false }) {
   const vals = arr.map((x) => (x == null ? null : +x));
   const Wd = 240, Hd = small ? 28 : 54, n = vals.length;

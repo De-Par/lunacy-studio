@@ -1,23 +1,25 @@
-// Раздел «Экран»: превью экранчика 240×135 в рамке, режим показа и слот; источник — файл, узор, рисунок или готовый фон; правка и заливка.
-import { $, $$, esc, on, fmt, hex, rgb, reduceMotion, keepFocus } from "../core/dom.js";
-import { icon } from "../core/icons.js";
-import { store, on as subscribe, blockReason } from "../core/store.js";
-import { get, post, postRaw, humanError } from "../core/api.js";
-import { toast, act, setMsg, confirmDialog } from "../core/feedback.js";
-import * as ED from "./screen-edit.js";
-import * as PT from "./screen-patterns.js";
+// Раздел «Экран»: превью экранчика 240×135 в рамке, режим показа и слот; источник - файл, узор, рисунок или готовый фон; правка и заливка
+import { $, $$, esc, on, fmt, hex, rgb, reduceMotion, keepFocus } from "../../core/dom.js";
+import { icon } from "../../core/icons.js";
+import { store, on as subscribe, blockReason } from "../../core/store.js";
+import { get, post, postRaw, humanError } from "../../core/api.js";
+import { toast, act, setMsg, confirmDialog } from "../../core/feedback.js";
+import * as ED from "./editor.js";
+import * as PT from "./patterns.js";
+import { createGraphicsPanel } from "./graphics.js";
+import { createMediaLibrary } from "./library.js";
+import { drawCard, STYLES } from "./cards.js";
 
 const W = 240, H = 135;
 const ARC = +(2 * Math.PI * 193).toFixed(1);   // длина кольца прогресса в единицах viewBox
 const MAX_FRAMES = ED.MAX_FRAMES;  // больше прошивка не принимает
 const SEC_PER_FRAME = 2.4;         // замер заливки: ~16 блоков по 4 КБ на кадр
-const STYLES = [{ id: "silver", label: "Серебро" }, { id: "gold", label: "Золото" }, { id: "atlas", label: "Атлас" }];
-// Набор графики во флеш клавиатуры (04 38): картинки по адресам SPI, превью из tools/build_pack.py.
-// Экран статуса: фон — картинка с адреса 0, общая для обоих слотов; значки — по координатам прошивки
-// (таблица выводов картинок из прошивки). Дату, проценты и время прошивка пишет своим шрифтом — в превью они примерные.
+
+// Набор графики во флеш клавиатуры (04 38): картинки по адресам SPI, превью из tools/build_pack.py
+// Экран статуса: фон - картинка с адреса 0, общая для обоих слотов; значки - по координатам прошивки
+// (таблица выводов картинок из прошивки). Дату, проценты и время прошивка пишет своим шрифтом - в превью они примерные
 const GFX_BG = "000000";
-const STRIP = [["0115bc", 35, 18], ["01f4f8", 35, 18], ["01aa98", 94, 28], ["016ce8", 94, 28], ["02199c", 29, 28],
-  ["01eea0", 29, 28], ["02003c", 29, 28], ["02264c", 29, 28], ["32510a", 49, 29]];
+
 
 let bgCache = null;   // список готовых фонов не меняется, пока работает сервис
 let v = null;
@@ -106,6 +108,15 @@ export default {
         </div>
       </div>`;
 
+    v.graphics = createGraphicsPanel(v, {
+      onChange: () => { renderUpload(); renderShow(); },
+      onProgress: progress,
+      onRefresh: () => { renderLcd(); renderCaption(); },
+    });
+    v.library = createMediaLibrary(v, {
+      editor: { confirmReplace: okToReplace, setSource, ensureAll, workKey },
+      upload: { state: upState, progress, render: renderUpload },
+    });
     const r = root;
     v.offs.push(
       on($("#modes", r), "click", "[data-mode]", (e, b) => setShow(b.dataset.mode, v.slot, b)),
@@ -114,33 +125,32 @@ export default {
     );
     $("#timeBtn", r).onclick = syncTime;
     $("#upBtn", r).onclick = upload;
-    $("#gfxBtn", r).onclick = gfxWrite;
-    bindEditor(); bindLib();
+    $("#gfxBtn", r).onclick = v.graphics.write;
+    bindEditor(); v.library.bind();
 
-    renderShow(); renderSource(); renderEditor(); renderLcd(); renderUpload(); renderCaption(); renderGfx(); renderLib(); loadLib();
+    renderShow(); renderSource(); renderEditor(); renderLcd(); renderUpload(); renderCaption(); v.graphics.render(); v.library.render(); v.library.load();
     if (v.job?.status === "running" && isScreenJob(v.job)) progress(v.job);
     v.timers.push(setInterval(tickClock, 1000));   // прошивка показывает секунды
     if (!v.bgs) loadBgs();
 
     return () => {
       v.offs.forEach((f) => f()); v.timers.forEach((t) => clearInterval(t));
-      stopPlay(); clearTimeout(v.rt); clearTimeout(v.patT); v.thumbs.forEach((f) => f()); libHoverStop();
+      stopPlay(); clearTimeout(v.rt); clearTimeout(v.patT); v.thumbs.forEach((f) => f()); v.library.dispose(); v.graphics.dispose();
       v.src?.close(); v.strip?.forEach((b) => b.close());
       v = null;
     };
   },
 
-  // несохранённая работа в редакторе живёт только на этой странице
+  // несохраненная работа в редакторе живет только на этой странице
   leaveWarning() { return v?.src && workKey() !== v.cleanKey ? "Правки и рисунок на экранчике ещё не залиты и не сохранены в «Мои видео» — они пропадут." : null; },
 
   onServer() {
     if (!v) return;
     if (!v.sending && !isRunningUpload()) v.slot = scr().slot === 1 ? 1 : 2;
-    renderShow(); renderLcd(); renderUpload(); renderCaption(); renderGfx();
+    renderShow(); renderLcd(); renderUpload(); renderCaption(); v.graphics.render();
   },
 };
 
-// ---------- данные ----------
 const workKey = () => JSON.stringify(v.e) + (v.paint.used ? `|${v.paint.hist.length + 1}` : "");
 async function okToReplace() {
   if (!v.src || workKey() === v.cleanKey) return true;
@@ -153,7 +163,7 @@ const isUpload = (job) => /^Заливка/.test(job?.name || "");
 const isGfx = (job) => job?.kind === "gfx";
 const isScreenJob = (job) => isUpload(job) || isGfx(job);
 const isRunningUpload = () => v?.job?.status === "running" && isUpload(v.job);
-// Пока пишется слот или графика, режим и слот не переключаем: клавиатура ответит «занята».
+// Пока пишется слот или графика, режим и слот не переключаем: клавиатура ответит «занята»
 const screenBusy = () => v.sending || v.gfxSending || (v.job?.status === "running" && isScreenJob(v.job));
 const gfx = () => store.server.graphics || null;
 const wireless = () => !!(store.status ? store.status.wireless : store.server.wireless);
@@ -167,13 +177,12 @@ function estimate(frames) {
   return s < 60 ? `≈ ${s} с` : `≈ ${Math.round(s / 60)} мин`;
 }
 
-// Что сейчас выбрано во вкладке источника: {kind, name, frames} или null.
+// Что сейчас выбрано во вкладке источника: {kind, name, frames} или null
 function source() {
   if (!v.src) return null;
   return { name: v.src.name, frames: v.plan?.length || ED.plan(v.src, v.e).length };
 }
 
-// ---------- экран в рамке ----------
 function renderLcd() {
   const lcd = $("#lcd", v.root); if (!lcd) return;
   const src = v.preview ? source() : null;
@@ -201,7 +210,7 @@ function renderLcd() {
   tickClock();
 }
 
-// Экран статуса как его собирает прошивка: фон и значки — картинки набора, текст — шрифт прошивки.
+// Экран статуса как его собирает прошивка: фон и значки - картинки набора, текст - шрифт прошивки
 function statusScreen(live = false) {
   const tiles = new Set(gfx()?.pack?.tiles || []);
   if (live && !tiles.has("_live")) return `<div class="empty">Фона живого экрана нет в установленной программе<br>переустанови Lunacy Studio</div>`;
@@ -252,7 +261,7 @@ function renderCaption(job) {
   const live = connected() && scr().slot === v.slot;
   const sl = (store.status || store.server).screen_live;
   const g = gfx();
-  if (src) {   // редактор: прогресс подготовки кадров не зачитываем каждый раз — только имя превью
+  if (src) {   // редактор: прогресс подготовки кадров не зачитываем каждый раз - только имя превью
     const html = editorCaption(clock);
     if (cap._html !== html) { keepFocus(cap, () => { cap.innerHTML = html; }); cap._html = html; }
     say(`Превью: ${src.name}`);
@@ -278,10 +287,9 @@ function progressOff() {
   bar.parentElement.classList.remove("on"); bar.style.width = "0";
 }
 
-// ---------- режим и слот ----------
 function renderShow() {
   const s = scr(), lock = screenBusy();
-  // У каждого режима — миниатюра того, что окажется на экранчике: так выбор виден, а не описан.
+  // У каждого режима - миниатюра того, что окажется на экранчике: так выбор виден, а не описан
   const tiles = new Set(gfx()?.pack?.tiles || []), sl = slotInfo(v.slot);
   const now = new Date(), hm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
   const thumb = {
@@ -289,7 +297,7 @@ function renderShow() {
     gif: sl?.thumb ? `<img src="${esc(thumbUrl(sl))}" alt="">` : `<span class="mt-empty">${icon("play")}<small>${v.slot === 1 ? "заводская" : "слот " + v.slot}</small></span>`,
     live: tiles.has("_live") ? `<img src="${esc(packUrl("_live"))}" alt=""><span class="mt-time">36:12</span>` : `<span class="mt-empty">${icon("cpu")}</span>`,
   };
-  // «Живые числа» — экспериментальная функция (перезаписывает фон экрана статуса); уже включённую можно выключить
+  // «Живые числа» - экспериментальная функция (перезаписывает фон экрана статуса); уже включенную можно выключить
   const exp = store.server.experimental || s.display === "live";
   $("#modes", v.root).innerHTML = [
     { id: "clock", t: "Часы и статус", d: "время, дата, заряд и значки" },
@@ -347,7 +355,6 @@ async function syncTime(e) {
   await act(e.currentTarget, $("#timeMsg", v.root), () => post("/api/screen/time", {}), { busy: "Ставлю время…", ok: "Время обновлено" });
 }
 
-// ---------- источник ----------
 const secs = (x) => `${(+x).toLocaleString("ru-RU", { maximumFractionDigits: x < 10 ? 1 : 0 })} с`;
 const tc = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s.toFixed(1).padStart(4, "0")}`; };
 
@@ -358,7 +365,7 @@ function describe(s) {
   return `${size}${s.w}×${s.h} · картинка`;
 }
 
-// Четыре способа: файл, узор, рисунок на холсте, готовое. Все ведут в один редактор справа.
+// Четыре способа: файл, узор, рисунок на холсте, готовое. Все ведут в один редактор справа
 const SRC_TABS = [
   { id: "file", ic: "upload", t: "Из файла", d: "видео, GIF, картинка" },
   { id: "patterns", ic: "sparkle", t: "Узоры", d: "живые анимации кодом" },
@@ -423,7 +430,7 @@ function patRange(k, label, min, max, step, val, unit) {
 
 function patPalette() { return v.pat.palette === "custom" ? PT.paletteFrom(v.pat.custom) : PT.PALETTES.find((x) => x.id === v.pat.palette) || PT.PALETTES[0]; }
 
-// Узор как источник; параметры меняются — источник пересобирается, правки (текст, цвет, рисунок) остаются.
+// Узор как источник; параметры меняются - источник пересобирается, правки (текст, цвет, рисунок) остаются
 function applyPattern() {
   if (!v.pat.id) return;
   const src = PT.patternSource(v.pat.id, { palette: patPalette(), seconds: v.pat.seconds, frames: v.pat.frames, density: v.pat.density });
@@ -495,7 +502,7 @@ async function takeBlank(style) {
 function setSource(src, origin) {
   stopPlay();
   v.src?.close(); v.strip?.forEach((b) => b.close()); v.strip = null;
-  // новый источник — чистый слой рисунка; смена узора, его палитры или параметров рисунок не трогает
+  // новый источник - чистый слой рисунка; смена узора, его палитры или параметров рисунок не трогает
   if (!(origin === "pattern" && v.origin === "pattern")) { v.paint.used = false; v.paint.hist = []; v.paint.cv?.getContext("2d").clearRect(0, 0, W, H); }
   v.src = src; v.origin = origin;
   v.e = ED.initFor(src, v.e);
@@ -510,7 +517,6 @@ function setSource(src, origin) {
   }
 }
 
-// ---------- редактор ----------
 const ETABS = [{ id: "time", label: "Отрезок" }, { id: "frame", label: "Кадр" }, { id: "motion", label: "Движение" },
   { id: "color", label: "Цвет" }, { id: "text", label: "Текст" }, { id: "paint", label: "Рисунок" }];
 const PAINT_COLORS = ["#ffffff", "#9ea9c6", "#05080f", "#e0c48c", "#ffd23d", "#ff9a3d", "#ff3d6e", "#e2877a",
@@ -698,7 +704,7 @@ function bindEditor() {
   v.offs.push(() => { window.removeEventListener("dragover", stop); window.removeEventListener("drop", stop); });
 }
 
-// Плавный фрагмент не может быть длиннее бюджета: двигаем другую ручку.
+// Плавный фрагмент не может быть длиннее бюджета: двигаем другую ручку
 function constrain(moved) {
   const e = v.e, d = v.src?.duration || 0;
   if (!d) return;
@@ -710,7 +716,6 @@ function constrain(moved) {
   }
 }
 
-// ---------- шкала времени ----------
 function layoutTl() {
   const tl = $("#tl", v.root); if (!tl || !v.src) return;
   const d = v.src.duration, e = v.e, pct = (t) => `${(t / d) * 100}%`;
@@ -795,7 +800,6 @@ function bindTimeline(box) {
   v.offs.push(() => ro.disconnect());
 }
 
-// ---------- экран: перетаскивание, масштаб, кисть ----------
 function bindLcd() {
   const lcd = $("#lcd", v.root);
   let drag = null;
@@ -826,7 +830,7 @@ function bindLcd() {
       drag = { x: e.clientX, y: e.clientY }; lcd.setPointerCapture(e.pointerId); lcd.classList.add("grabbing");
     }),
   );
-  // прямо на рамке, без делегирования: после setPointerCapture у события цель — сама рамка, а не холст
+  // прямо на рамке, без делегирования: после setPointerCapture у события цель - сама рамка, а не холст
   const move = (e) => {
     if (!drag) return;
     if (drag.paint) { const p = at(e); paintLine(drag.last, p, drag.erase); drag.last = p; rerender(400, true); return; }
@@ -855,7 +859,6 @@ function bindLcd() {
   v.offs.push(on(cap, "click", "[data-a=play]", () => { v.play.on = !v.play.on; if (v.play.on) startPlay(); else stopPlay(); renderCaption(); }));
 }
 
-// ---------- кисть: слой 240×135 поверх кадров ----------
 function paintCv() {
   if (!v.paint.cv) { const c = document.createElement("canvas"); c.width = W; c.height = H; v.paint.cv = c; }
   return v.paint.cv;
@@ -874,8 +877,8 @@ function paintLine(a, b, erase) {
     if (erase) g.clearRect(x, y, s, s); else g.fillRect(x, y, s, s);
   }
 }
-// Заливка: область считается по тому, что видно на экране сейчас (кадр вместе с рисунком), красится в слой рисунка.
-// Допуск небольшой — после перевода в 65 тысяч цветов соседние пиксели «одного» цвета чуть различаются.
+// Заливка: область считается по тому, что видно на экране сейчас (кадр вместе с рисунком), красится в слой рисунка
+// Допуск небольшой - после перевода в 65 тысяч цветов соседние пиксели «одного» цвета чуть различаются
 function floodFill(x0, y0) {
   const g = paintCv().getContext("2d", { willReadFrequently: true }), id = g.getImageData(0, 0, W, H), d = id.data;
   const fr = v.out[v.play.i] || v.out.find(Boolean), s = fr ? fr.preview.data : d;
@@ -900,8 +903,7 @@ function pickColor(x, y) {
   renderEditor();
 }
 
-// ---------- рендер и проигрывание превью ----------
-// Любая правка: новый план кадров, текущий кадр рисуется сразу, остальные — следом, в фоне.
+// Любая правка: новый план кадров, текущий кадр рисуется сразу, остальные - следом, в фоне
 function rerender(delay = 150, quickOnly = false) {
   if (!v?.src) return;
   clearTimeout(v.rt);
@@ -992,59 +994,6 @@ async function loadBgs() {
   if (v && v.srcTab === "ready") renderSource();
 }
 
-// ---------- карточка ----------
-const CARD = {
-  silver: { bg: "#070b16", fg: "#e6ebf7", line: "rgba(196,207,232,.5)", line2: "rgba(196,207,232,.2)", star: "196,207,232" },
-  gold: { bg: "#0b0e1a", fg: "#ecd6a6", line: "rgba(216,189,132,.6)", line2: "rgba(216,189,132,.25)", star: "236,214,166" },
-  atlas: { bg: "#08101f", fg: "#c4cfe8", line: "rgba(196,207,232,.35)", line2: "rgba(196,207,232,.09)", star: "196,207,232" },
-};
-const STARS = (() => {   // постоянное «небо», чтобы картинка не менялась от перерисовки
-  let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647);
-  return Array.from({ length: 22 }, () => [r() * W, r() * H, .35 + r() * .8, .25 + r() * .6]);
-})();
-
-function drawCard(cv, card) {
-  const g = cv.getContext("2d"), S = CARD[card.style] || CARD.silver;
-  g.setTransform(cv.width / W, 0, 0, cv.height / H, 0, 0);
-  g.fillStyle = S.bg; g.fillRect(0, 0, W, H);
-  g.lineWidth = 1;
-  if (card.style === "atlas") {
-    g.strokeStyle = S.line2; g.beginPath();
-    for (let x = 20; x < W; x += 20) { g.moveTo(x + .5, 0); g.lineTo(x + .5, H); }
-    for (let y = 15; y < H; y += 20) { g.moveTo(0, y + .5); g.lineTo(W, y + .5); }
-    g.stroke();
-    g.strokeStyle = S.line; g.beginPath();
-    for (let x = 10; x < W; x += 10) { const l = x % 50 ? 2 : 4; g.moveTo(x + .5, 0); g.lineTo(x + .5, l); g.moveTo(x + .5, H); g.lineTo(x + .5, H - l); }
-    g.stroke();
-  }
-  for (const [x, y, rad, a] of STARS) { g.fillStyle = `rgba(${S.star},${a})`; g.beginPath(); g.arc(x, y, rad, 0, Math.PI * 2); g.fill(); }
-  if (card.style !== "atlas") {
-    g.strokeStyle = S.line; g.strokeRect(5.5, 5.5, W - 11, H - 11);
-    g.strokeStyle = S.line2; g.strokeRect(8.5, 8.5, W - 17, H - 17);
-    if (card.style === "gold") {   // гравированные уголки
-      g.strokeStyle = S.line; g.beginPath();
-      for (const [x, y, dx, dy] of [[12, 12, 1, 1], [W - 12, 12, -1, 1], [12, H - 12, 1, -1], [W - 12, H - 12, -1, -1]]) {
-        g.moveTo(x + .5, y + 8 * dy + .5); g.lineTo(x + .5, y + .5); g.lineTo(x + 8 * dx + .5, y + .5);
-      }
-      g.stroke();
-    }
-  }
-  const lines = [card.l1, card.l2].map((s) => (s || "").trim()).filter(Boolean);
-  if (!lines.length) return;
-  const serif = '"Sitka Display", "Sitka Heading", Georgia, serif';
-  const fit = (t, size, weight) => { let s = size; do { g.font = `${weight} ${s}px ${serif}`; } while (g.measureText(t).width > W - 30 && --s > 8); return s; };
-  g.fillStyle = S.fg; g.textAlign = "center"; g.textBaseline = "alphabetic";
-  const sizes = lines.map((t, i) => fit(t, i === 0 ? 26 : 15, i === 0 ? 500 : 400));
-  const total = sizes.reduce((a, s) => a + s, 0) + (lines.length - 1) * 8;
-  let y = (H - total) / 2;
-  lines.forEach((t, i) => { y += sizes[i]; g.font = `${i === 0 ? 500 : 400} ${sizes[i]}px ${serif}`; g.fillText(t, W / 2, y - sizes[i] * .12); y += 8; });
-  if (lines.length > 1) {   // тонкая гравированная черта между строками
-    const yl = (H - total) / 2 + sizes[0] + 4;
-    g.strokeStyle = S.line2; g.beginPath(); g.moveTo(W / 2 - 30, yl + .5); g.lineTo(W / 2 + 30, yl + .5); g.stroke();
-  }
-}
-
-// ---------- заливка ----------
 function upState() {
   const job = v.job;
   if (v.sending) return { busy: "send" };
@@ -1073,7 +1022,7 @@ function renderUpload() {
   why.hidden = !s.why; why.textContent = s.why || "";
 }
 
-// Все кадры текущего плана: недостающие дорисовываем. Правка посреди подготовки — начать заново.
+// Все кадры текущего плана: недостающие дорисовываем. Правка посреди подготовки - начать заново
 async function ensureAll() {
   const gen = v.gen;
   for (let i = 0; i < v.plan.length; i++) {
@@ -1112,7 +1061,7 @@ async function upload() {
       "X-Filename": encodeURIComponent(name), "X-Source": v.origin || "file",
     });
     if (res?.note) toast("Заливаю, но есть нюанс", { sub: res.note.charAt(0).toUpperCase() + res.note.slice(1), kind: "err" });
-    if (v !== cur) return; // ушли с «Экрана» — итог покажет каркас тостом
+    if (v !== cur) return; // ушли с «Экрана» - итог покажет каркас тостом
     v.cleanKey = workKey();                               // кадры уже в «Моих видео»
     v.job = { name: `Заливка «${name}» в слот ${slot}`, status: "running", progress: 0, total: 0, started: Date.now() / 1000 };
     v.sending = false;
@@ -1125,300 +1074,18 @@ async function upload() {
   renderUpload(); renderShow();
 }
 
-// ---------- библиотека: свои видео, готовые для слота (studio/library.py) ----------
-// Всё, что заливаешь, сервис кладёт сюда сам; «В библиотеку» сохраняет без заливки. Переключиться — одна заливка.
-const libCache = new Map();          // id → массив ImageData (последние три — для оживших миниатюр и редактора)
-
-function loopText(ms) { return `${(ms / 1000).toFixed(ms < 10000 ? 1 : 0).replace(".", ",")} с`; }
-
-async function loadLib() {
-  const cur = v;
-  try { const r = await get("/api/library"); if (v !== cur) return; v.lib.items = r.items; v.lib.limit = r.limit; v.lib.err = ""; }
-  catch (e) { if (v !== cur) return; v.lib.err = e.message; }
-  renderLib();
-}
-
-function renderLib() {
-  const body = $("#libBody", v.root); if (!body) return;
-  const L = v.lib, inSlot = slotInfo(2)?.lib, inSlot1 = slotInfo(1)?.lib;
-  $("#libNote", v.root).textContent = L.items?.length ? `${L.items.length} из ${L.limit} · хранятся в Studio, не в клавиатуре` : "";
-  if (L.err && !L.items) {
-    body.innerHTML = `<div class="row wrap"><span class="msg err">Библиотека не открылась: ${esc(L.err)}</span><button class="btn small" data-a="lib-retry">${icon("refresh")}Ещё раз</button></div>`;
-    return;
-  }
-  if (!L.items) { body.innerHTML = `<div class="lib-row">${"<div class='lib-card skel'></div>".repeat(3)}</div>`; return; }
-  if (!L.items.length) {
-    body.innerHTML = `<p class="note lib-empty">${icon("screen")}Пока пусто. Сюда само попадает всё, что заливаешь в клавиатуру, и то, что сохранишь кнопкой «В библиотеку» в «Правке». Потом между видео можно переключаться в один щелчок — без повторной правки.</p>`;
-    return;
-  }
-  const busy = upState().busy || v.job?.status === "running";
-  body.innerHTML = `<div class="lib-row" role="list">${L.items.map((m) => {
-    const here = m.id === inSlot || m.id === inSlot1;
-    const name = L.renaming === m.id
-      ? `<input class="input lib-rename" value="${esc(m.name)}" maxlength="60" aria-label="Новое название" data-libname="${m.id}">`
-      : `<b class="lib-name" title="${esc(m.name)}">${esc(m.name)}</b>`;
-    return `<article class="lib-card${here ? " here" : ""}" role="listitem" data-lib="${m.id}">
-      <div class="lib-th"><img src="${esc(m.thumb)}" alt="" loading="lazy"><canvas width="${W}" height="${H}" aria-hidden="true"></canvas>
-        ${here ? `<span class="tag ok">в слоте ${m.id === inSlot ? 2 : 1}</span>` : ""}${m.frames > 1 ? `<span class="lib-len">${loopText(m.loop_ms)}</span>` : ""}</div>
-      ${name}<small class="muted">${m.frames > 1 ? framesText(m.frames) : "картинка"} · ${fmt.dateTime(m.created)}</small>
-      <div class="row lib-act">
-        <button class="btn small ${here ? "" : "primary"}" data-libup="${m.id}" ${busy ? "aria-disabled=\"true\"" : ""}>${icon("upload")}${here ? "Залить снова" : "На клавиатуру"}</button>
-        <button class="btn small quiet icon" data-libedit="${m.id}" aria-label="Открыть «${esc(m.name)}» в редакторе" data-tip="Править">${icon("edit")}</button>
-        <button class="btn small quiet icon" data-libren="${m.id}" aria-label="Переименовать «${esc(m.name)}»" data-tip="Переименовать">${icon("text")}</button>
-        <button class="btn small quiet icon" data-libdel="${m.id}" aria-label="Удалить «${esc(m.name)}» из библиотеки" data-tip="Удалить">${icon("trash")}</button>
-      </div></article>`;
-  }).join("")}</div>`;
-  const inp = $(".lib-rename", body); if (inp) { inp.focus(); inp.select(); }
-}
-
-async function libFrames(m) {
-  if (libCache.has(m.id)) return libCache.get(m.id);
-  const r = await fetch(`/api/library/${m.id}/frames.bin`);
-  if (!r.ok) throw new Error("видео в библиотеке не читается — удали его и сохрани заново");
-  const buf = await r.arrayBuffer(), out = [];
-  for (let i = 0; i < m.frames; i++) {
-    const dv = new DataView(buf, i * W * H * 2, W * H * 2), id = new ImageData(W, H), d = id.data;
-    for (let q = 0; q < W * H; q++) {
-      const c = dv.getUint16(q * 2, true), r5 = c >> 11, g6 = (c >> 5) & 63, b5 = c & 31;
-      d[q * 4] = (r5 << 3) | (r5 >> 2); d[q * 4 + 1] = (g6 << 2) | (g6 >> 4); d[q * 4 + 2] = (b5 << 3) | (b5 >> 2); d[q * 4 + 3] = 255;
-    }
-    out.push(id);
-  }
-  libCache.set(m.id, out);
-  if (libCache.size > 3) libCache.delete(libCache.keys().next().value);
-  return out;
-}
-
-// миниатюра оживает при наведении: кадры с настоящими задержками
-async function libHover(card) {
-  const m = v.lib.items?.find((x) => x.id === card.dataset.lib);
-  if (!m || m.frames < 2 || reduceMotion()) return;
-  libHoverStop();
-  const h = v.lib.hover = { card, raf: 0 };
-  let frames; try { frames = await libFrames(m); } catch { return; }
-  if (v?.lib.hover !== h) return;
-  const cv = $("canvas", card), g = cv.getContext("2d");
-  card.classList.add("playing");
-  let i = 0, next = 0;
-  const tick = (now) => {
-    if (v?.lib.hover !== h) return;
-    h.raf = requestAnimationFrame(tick);
-    if (now < next) return;
-    g.putImageData(frames[i], 0, 0); next = now + m.delays[i]; i = (i + 1) % frames.length;
-  };
-  h.raf = requestAnimationFrame(tick);
-}
-function libHoverStop() {
-  const h = v?.lib.hover; if (!h) return;
-  cancelAnimationFrame(h.raf); h.card.classList.remove("playing"); v.lib.hover = null;
-}
-
-// источник редактора из кадров библиотеки: правь поверх (текст, рисунок, цвет) и заливай заново
-async function libEdit(id) {
-  if (!(await okToReplace())) return;
-  const m = v.lib.items.find((x) => x.id === id), msg = $("#libMsg", v.root);
-  try {
-    const frames = await libFrames(m);
-    let src;
-    if (frames.length === 1) {
-      const cv = document.createElement("canvas"); cv.width = W; cv.height = H; cv.getContext("2d").putImageData(frames[0], 0, 0);
-      src = await ED.fromCanvas(cv, m.name);
-    } else {
-      const durs = m.delays.map((d) => d / 1000), starts = []; let t = 0;
-      for (const d of durs) { starts.push(t); t += d; }
-      const cache = new Map(), n = frames.length;
-      src = { kind: "anim", name: m.name, size: 0, w: W, h: H, duration: t, frames: n, starts, durs,
-        frameAt(at) {
-          const x = ((at % t) + t) % t; let i = starts.findIndex((s0, j) => x < s0 + durs[j]); if (i < 0) i = n - 1;
-          if (!cache.has(i)) cache.set(i, createImageBitmap(frames[i]));
-          return cache.get(i);
-        },
-        close() { cache.forEach((p) => p.then((b) => b.close(), () => {})); cache.clear(); } };
-    }
-    setSource(src, "library");
-    setMsg(msg, `«${m.name}» открыто в редакторе — правь и заливай`, "ok");
-    $(".s-studio", v.root)?.scrollIntoView({ behavior: reduceMotion() ? "auto" : "smooth", block: "start" });
-  } catch (e) { setMsg(msg, e.message, "err"); }
-}
-
-async function libUpload(id) {
-  const m = v.lib.items.find((x) => x.id === id), msg = $("#libMsg", v.root), s = upState();
-  if (s.busy || v.job?.status === "running") { setMsg(msg, "Сейчас идёт другая запись — дождись её конца.", "err"); return; }
-  if (!connected()) { setMsg(msg, "Клавиатура не подключена: подключи кабель, ползунок в центр.", "err"); return; }
-  const slot = v.slot, cur = v;
-  if (!slotInfo(slot)) {
-    const ok = await confirmDialog({
-      title: `Залить поверх слота ${slot}?`, danger: true, confirm: "Залить",
-      body: slot === 1 ? "В слоте 1 сейчас заводская анимация. Заливка сотрёт её, а вернуть её нечем."
-        : "В слоте сейчас то, что залито не из Lunacy Studio. Заливка сотрёт его, и вернуть прежнее будет нечем.",
-    });
-    if (!ok || v !== cur) return;
-  }
-  v.waitSince = Date.now() / 1000; setMsg(msg, "", "");
-  try {
-    await post("/api/library/upload", { id, slot });
-    if (v !== cur) return;
-    v.job = { name: `Заливка «${m.name}» в слот ${slot}`, status: "running", progress: 0, total: 0, started: Date.now() / 1000 };
-    progress(v.job); setMsg(msg, `Заливаю «${m.name}» в слот ${slot}…`, "");
-  } catch (e) { if (v !== cur) return; v.waitSince = 0; setMsg(msg, e.message, "err"); }
-  renderUpload(); renderLib();
-}
-
-async function libSave() {
-  const msg = $("#upMsg", v.root), btn = $("#libSave", v.root);
-  if (!v.src) { setMsg(msg, "Сначала открой видео, узор или рисунок.", "err"); return; }
-  btn.classList.add("busy");
-  try {
-    const frames = await ensureAll();
-    const r = await postRaw("/api/library/save", new Blob(frames.map((f) => f.bytes)), {
-      "X-Delays": frames.map((f) => f.delay).join(","), "X-Filename": encodeURIComponent(v.src.name), "X-Source": v.origin || "file",
-    });
-    toast(r.message, { sub: "Переключиться на него — кнопка «На клавиатуру» в «Моих видео»" });
-    if (v) v.cleanKey = workKey();
-    await loadLib();
-  } catch (e) { setMsg(msg, e.message, "err"); }
-  btn?.classList.remove("busy");
-}
-
-async function libRename(id, name) {
-  const msg = $("#libMsg", v.root), m = v.lib.items.find((x) => x.id === id);
-  v.lib.renaming = null;
-  if (!name.trim() || name.trim() === m.name) { renderLib(); return; }
-  try { const r = await post("/api/library/rename", { id, name: name.trim() }); Object.assign(m, { name: r.item.name }); }
-  catch (e) { setMsg(msg, e.message, "err"); }
-  renderLib();
-}
-
-async function libDelete(id) {
-  const m = v.lib.items.find((x) => x.id === id), cur = v;
-  const ok = await confirmDialog({ title: `Удалить «${m.name}» из библиотеки?`, danger: true, confirm: "Удалить",
-    body: "Файл видео в Studio сотрётся. В клавиатуре ничего не изменится: если оно сейчас в слоте, там и останется." });
-  if (!ok || v !== cur) return;
-  try { await post("/api/library/delete", { id }); toast(`«${m.name}» удалено из библиотеки`); libCache.delete(id); await loadLib(); }
-  catch (e) { setMsg($("#libMsg", v.root), e.message, "err"); }
-}
-
-function bindLib() {
-  const box = $("#libBody", v.root);
-  v.offs.push(
-    on(box, "click", "[data-libup]", (e, el) => libUpload(el.dataset.libup)),
-    on(box, "click", "[data-libedit]", (e, el) => libEdit(el.dataset.libedit)),
-    on(box, "click", "[data-libren]", (e, el) => { v.lib.renaming = el.dataset.libren; renderLib(); }),
-    on(box, "click", "[data-libdel]", (e, el) => libDelete(el.dataset.libdel)),
-    on(box, "click", "[data-a=lib-retry]", () => { v.lib.err = ""; v.lib.items = null; renderLib(); loadLib(); }),
-    on(box, "keydown", "[data-libname]", (e, el) => {
-      if (e.key === "Enter") { e.preventDefault(); libRename(el.dataset.libname, el.value); }
-      if (e.key === "Escape") { e.preventDefault(); v.lib.renaming = null; renderLib(); }
-    }),
-    on(box, "focusout", "[data-libname]", (e, el) => { if (v.lib.renaming === el.dataset.libname) libRename(el.dataset.libname, el.value); }),
-    on(box, "pointerover", ".lib-card", (e, el) => { if (v.lib.hover?.card !== el) libHover(el); }),
-    on(box, "pointerleave", ".lib-card", (e, el) => { if (!el.contains(e.relatedTarget)) libHoverStop(); }, true),
-  );
-  $("#libSave", v.root).onclick = libSave;
-}
-
-// ---------- графика экрана (04 38) ----------
-function gfxState() {
-  const g = gfx(), st = store.status || store.server, job = v.job;
-  if (job?.status === "running" && isGfx(job)) return { kind: "", text: `Идёт запись: ${job.progress || 0} из ${job.total || g?.pack?.blocks || "…"} блоков. Не отключай кабель.` };
-  // метку «оборвалось» сервис ставит на время записи, поэтому пока клавиатура занята, это ещё не обрыв
-  if (st?.unsynced === "графика экрана" && !st.busy) return { kind: "err", text: "Последняя запись графики оборвалась: значки и фон экрана могут быть испорчены. Залей набор ещё раз." };
-  if (!g?.pack) return { kind: "warn", text: "Набора графики нет. Его собирает tools/build_pack.py в репозитории — после сборки он появится здесь." };
-  if (g.matches) return { kind: "ok", text: `В клавиатуре этот набор: залит ${fmt.dateTime(g.written.at)}.` };
-  if (g.written) return { kind: "warn", text: `Набор пересобран после последней заливки (${fmt.dateTime(g.written.at)}): в клавиатуре прежний.` };
-  return { kind: "", text: "Отсюда набор ещё не заливали: в клавиатуре заводская графика или залитая другой программой." };
-}
-
-function gfxUpState() {
-  const job = v.job;
-  if (v.gfxSending) return { busy: "send" };
-  if (job?.status === "running") return isGfx(job) ? { busy: "job" } : { why: `Сейчас идёт «${job.name}». Залить набор можно, когда она закончится.` };
-  if (v.sending) return { why: "Сейчас запускается заливка слота. Залить набор можно, когда она закончится." };
-  if (!gfx()?.pack) return { why: "Заливать нечего: набор графики не собран." };
-  if (!connected()) return { why: "Клавиатура не подключена. Подключи кабель, ползунок в центр." };
-  if (wireless()) return { why: "Графика заливается только по кабелю: через ресивер 2.4G экран не настраивается." };
-  return { ok: true };
-}
-
-function renderGfx() {
-  const btn = $("#gfxBtn", v.root); if (!btn) return;
-  const g = gfx(), s = gfxUpState(), job = v.job, state = gfxState();
-  const pct = s.busy === "job" && job.total ? Math.floor(job.progress / job.total * 100) : 0;
-  const sig = JSON.stringify([s, pct, state, g?.pack?.sha256]);
-  if (sig === v.gfxSig) return;
-  v.gfxSig = sig;
-  const tiles = new Set(g?.pack?.tiles || []);
-  $("#gfxStrip", v.root).innerHTML = STRIP.filter(([a]) => tiles.has(a))
-    .map(([a, w, h]) => `<img src="${esc(packUrl(a))}" alt="" width="${w * 1.5}" height="${h * 1.5}">`).join("")
-    + (tiles.has("_sheet") ? `<a class="more" href="${esc(packUrl("_sheet"))}" target="_blank" rel="noopener">Все картинки набора</a>` : "");
-  const el = $("#gfxState", v.root);
-  el.className = `gfx-state ${state.kind}`; el.textContent = state.text;
-  btn.classList.toggle("busy", !!s.busy);
-  btn.toggleAttribute("aria-busy", !!s.busy);
-  btn.setAttribute("aria-disabled", String(!s.ok));
-  if (s.busy === "send") btn.textContent = "Отправляю…";
-  else if (s.busy === "job") btn.textContent = `Записываю… ${pct}%`;
-  else btn.innerHTML = `${icon("upload")}${g?.matches ? "Залить заново" : "Залить набор"}${s.ok ? ` <span class="est">≈ ${Math.round((g.seconds || 280) / 60)} мин</span>` : ""}`;
-  const why = $("#gfxWhy", v.root);
-  why.hidden = !s.why; why.textContent = s.why || "";
-}
-
-async function gfxWrite() {
-  const msg = $("#gfxMsg", v.root);
-  const s = gfxUpState();
-  if (s.busy) return;
-  if (!s.ok) { setMsg(msg, s.why, "err"); return; }
-  const g = gfx(), cur = v, fw = store.server.device?.firmware, known = (g.tested_firmware || []).includes(fw);
-  const ok = await confirmDialog({
-    title: "Стереть графику экрана и залить набор?", danger: true, confirm: "Стереть и залить",
-    body: "Запись сотрёт то, что сейчас во флеш клавиатуры с адреса 0 до 0x740000: фон экрана статуса, значки, анимации поиска. Вернуть заводскую графику нечем — её копии нет. Картинки в слотах 1 и 2 не затрагиваются.",
-    items: [
-      ...(g.matches ? ["В клавиатуре уже этот набор. Повторять стоит, только если прошлая запись оборвалась."] : []),
-      `Займёт около ${Math.round((g.seconds || 280) / 60)} минут, прервать нельзя. Не отключай кабель: оборванная запись оставит значки недописанными.`,
-      "Пока идёт запись, остальные настройки клавиатуры недоступны.",
-      `Набор собран ${fmt.dateTime(g.pack.built_at)}, ${g.pack.blocks} блоков по 4 КБ, SHA-256 ${g.pack.sha256.slice(0, 8)}…`,
-      ...(known ? [] : [`Набор проверен только на прошивке ${(g.tested_firmware || []).join(", ")}, а у этой клавиатуры ${fw || "версия неизвестна"}. На другой прошивке значки могут лечь не на свои места.`]),
-    ],
-  });
-  if (!ok || v !== cur) return;
-  v.gfxSending = true; v.gfxWait = Date.now() / 1000;
-  setMsg(msg, "", ""); renderGfx(); renderUpload(); renderShow();
-  try {
-    await post("/api/screen/graphics/write", { sha256: g.pack.sha256, any_firmware: !known });
-    if (v !== cur) return;
-    v.job = { name: "Запись графики экрана", kind: "gfx", status: "running", progress: 0, total: g.pack.blocks, started: Date.now() / 1000 };
-    v.gfxSending = false;
-    progress(v.job);
-  } catch (e) {
-    if (v !== cur) return;
-    v.gfxSending = false; v.gfxWait = 0;
-    setMsg(msg, e.message, "err");
-  }
-  renderGfx(); renderUpload(); renderShow();
-}
-
-async function gfxFinish(job) {
-  v.gfxWait = 0;
-  const msg = $("#gfxMsg", v.root), cur = v;
-  if (job.status === "done") { toast("Графика экрана обновлена", { sub: job.message }); setMsg(msg, "Залито", "ok"); }
-  else setMsg(msg, `Запись не прошла: ${humanError(job.message) || "причина неизвестна"}. Значки и фон могли остаться недописанными — проверь кабель и залей набор ещё раз.`, "err");
-  try { await window.__studio.refreshServer(); } catch (e) { if (v === cur) setMsg(msg, `${job.status === "done" ? "Залито" : "Запись не прошла"}, но состояние набора не обновилось: ${e.message}`, "err"); }
-  if (v !== cur) return;
-  renderGfx(); renderLcd(); renderCaption();
-}
-
 function onStatus(st) {
   if (!v) return;
   const prev = v.job, job = st.job || {};
-  // Ответ опроса, отправленного до нашей заливки, ещё несёт прежнюю задачу — не даём ему сбросить прогресс.
+  // Ответ опроса, отправленного до нашей заливки, еще несет прежнюю задачу - не даем ему сбросить прогресс
   const since = v.waitSince || v.gfxWait;
   if (since && job.status !== "running" && (job.started || 0) < since - 2) return;
   v.job = job;
   if (isGfx(job) && job.status !== "running" && job.started !== v.gfxDoneAt
       && (v.gfxWait ? (job.started || 0) >= v.gfxWait - 2 : prev?.status === "running" && isGfx(prev)) && !v.gfxSending) {
-    v.gfxDoneAt = job.started; gfxFinish(job);
+    v.gfxDoneAt = job.started; v.graphics.finish(job);
   }
-  renderGfx();
+  v.graphics.render();
   if (job.status === "running" && isScreenJob(job)) progress(job);
   else {
     if (prev?.status === "running" && isScreenJob(prev)) progressOff();
@@ -1441,12 +1108,12 @@ async function finish(job) {
   }
   toast("Картинка на экране клавиатуры", { sub: job.message });
   setMsg(msg, "Залито", "ok");
-  v.preview = false;          // правка остаётся: можно поменять и перезалить; экран показывает слот
+  v.preview = false;          // правка остается: можно поменять и перезалить; экран показывает слот
   stopPlay();
   const cur = v;
   try { await window.__studio.refreshServer(); } catch (e) { if (v === cur) setMsg(msg, `Залито, но список слотов не обновился: ${e.message}`, "err"); }
   if (v !== cur) return;
   v.slot = scr().slot === 1 ? 1 : 2;
   renderSource(); renderShow(); renderLcd(); renderUpload(); renderCaption();
-  setMsg($("#libMsg", v.root), "", ""); loadLib();
+  setMsg($("#libMsg", v.root), "", ""); v.library.load();
 }

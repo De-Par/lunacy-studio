@@ -1,4 +1,4 @@
-// Точка входа: каркас, маршруты, статус, черновики, горячие клавиши.
+// Точка входа: каркас, маршруты, статус, черновики, горячие клавиши
 import { $, $$, esc, transition, fmt, reduceMotion, keepFocus } from "./core/dom.js";
 import { icon } from "./core/icons.js";
 import { store, on, emit, same, blockReason } from "./core/store.js";
@@ -10,19 +10,18 @@ import { startStarfield } from "./core/starfield.js";
 import { effectName } from "./core/keydata.js";
 import { generate } from "../vendor/transitions/ui-generation.js";
 
-import overviewPage from "./pages/overview.js";
+import overviewPage from "./pages/overview/index.js";
 import { renderUpdate } from "./core/update.js";
 import keysPage from "./pages/keys.js";
-import macrosPage from "./pages/macros.js";
+import macrosPage from "./pages/macros/index.js";
 import lightPage from "./pages/light.js";
-import screenPage from "./pages/screen.js";
+import screenPage from "./pages/screen/index.js";
 import signalsPage from "./pages/signals.js";
-import settingsPage, { applyMotion } from "./pages/settings.js";
+import settingsPage, { applyMotion } from "./pages/settings/index.js";
 
 const PAGES = [overviewPage, keysPage, macrosPage, lightPage, screenPage, signalsPage, settingsPage];
 let current = null, cleanup = null, revealed = false, target = null, revealRun = null, lastHash = location.hash;
 
-// ---------- каркас ----------
 function renderShell() {
   $("#brand").innerHTML = `${icon("moon")}<span>Lunacy Studio</span>`;
   $("#nav").innerHTML = PAGES.map((p) => `<a href="#/${p.id}" data-page="${p.id}">${icon(p.icon)}<span>${p.title}</span><span class="badge" hidden></span></a>`).join("")
@@ -46,7 +45,6 @@ function navBadges() {
   }
 }
 
-// ---------- маршруты ----------
 const pageById = (id) => PAGES.find((p) => p.id === id) || PAGES[0];
 export function go(id, params) { const hash = `#/${id}${params ? "?" + new URLSearchParams(params) : ""}`; if (location.hash !== hash) location.hash = hash; else route(); }
 
@@ -73,7 +71,7 @@ async function route() {
     $$("#nav a").forEach((a) => a.dataset.page === page.id ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
     document.title = `${page.title} · Lunacy Studio`;
   };
-  // первый раз — без перехода: страница ещё скрыта и сразу уходит в сборку скелетоном
+  // первый раз - без перехода: страница еще скрыта и сразу уходит в сборку скелетоном
   if (!samePage) window.scrollTo({ top: 0 });
   if (!revealed) mount(); else await transition(mount);
   if (target === page) target = null;
@@ -82,14 +80,14 @@ async function route() {
   else if (!document.activeElement || document.activeElement === document.body || document.activeElement.closest("#nav")) $("#main").focus({ preventScroll: true });
 }
 
-// Однократная сборка страницы при запуске: точечный каркас → линии частей → раскрытие за линией сканирования.
-// До этого момента содержимое скрыто (html[data-boot]), так что готовая страница не мелькает раньше скелетона.
+// Однократная сборка страницы при запуске: точечный каркас → линии частей → раскрытие за линией сканирования
+// До этого момента содержимое скрыто (html[data-boot]), так что готовая страница не мелькает раньше скелетона
 const showView = () => document.documentElement.removeAttribute("data-boot");
 async function firstReveal() {
   const page = $("#view .page");
-  // окно открылось в фоне или движение выключено — показываем сразу, момент некому смотреть
+  // окно открылось в фоне или движение выключено - показываем сразу, момент некому смотреть
   if (!page || document.visibilityState !== "visible" || reduceMotion()) { showView(); return; }
-  // замер частей идёт по настоящей вёрстке, поэтому ждём шрифты, но не дольше полсекунды
+  // замер частей идет по настоящей верстке, поэтому ждем шрифты, но не дольше полсекунды
   try { await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 500))]); } catch {}
   reveal(page, 0, 1800); // generate() прячет .page сразу, в том же кадре
   showView();
@@ -99,7 +97,7 @@ function reveal(el, delay = 0, duration = 1500) {
   try { revealRun = generate(el, { mode: "skeleton", duration, delay }); return revealRun.finished; } catch { return Promise.resolve(); }
 }
 
-// ---------- полоса черновика ----------
+// полоса черновика
 function renderDraftBar() {
   const bar = $("#draftBar");
   let n = 0, what = "", kind = null, commit = null, discard = null, undo = null;
@@ -116,7 +114,7 @@ function renderDraftBar() {
   }
   bar.inert = false; clearTimeout(bar._clear);
   const block = blockReason(), canUndo = D.canUndo(kind);
-  // кнопки не пересоздаём: правка поля применяется при нажатии мыши, и новая кнопка под курсором съела бы щелчок
+  // кнопки не пересоздаем: правка поля применяется при нажатии мыши, и новая кнопка под курсором съела бы щелчок
   if (!$("[data-a=commit]", bar)) bar.innerHTML = `
     <div class="what"></div>
     <span class="msg" id="draftMsg"></span>
@@ -146,13 +144,13 @@ function renderDraftBar() {
 async function commitDraft(b, commit) {
   const block = blockReason();
   if (block) { toast(block[0], { sub: block[1], kind: "err" }); return; }
-  // полоса прячется сразу после записи, поэтому итог — тостом; при ошибке полоса остаётся с сообщением
+  // полоса прячется сразу после записи, поэтому итог - тостом; при ошибке полоса остается с сообщением
   const r = await act(b, b ? $("#draftMsg") : null, commit, { busy: "Записываю…" });
   if (r) toast(r.message || "Записано в клавиатуру");
 }
 on("draft", () => { renderDraftBar(); current?.onDraft?.(); });
 
-// ---------- статус ----------
+// статус
 let lastConnected = null, lastJob = null, instance = null, restartedFlag = false, bannerText = "", unsyncedSeen = 0;
 async function poll() {
   try {
@@ -178,7 +176,7 @@ async function poll() {
   setTimeout(poll, 1000);
 }
 
-// Итог фоновой задачи (заливка, профиль, сброс) — где бы ни был человек. «Экран» и «Настройки» показывают его сами.
+// Итог фоновой задачи (заливка, профиль, сброс) - где бы ни был человек. «Экран» и «Настройки» показывают его сами
 const OWN_JOB = { screen: /^(Заливка|Запись графики экрана)/, settings: /^(Применение профиля|Сброс)/ };
 function jobFinished(job) {
   const running = job?.status === "running" ? job.name : null;
@@ -218,8 +216,8 @@ function renderStatus(st) {
     const e = store.server.store_error, clean = /чистого листа/.test(e);
     lines.push(`${icon("warn")}<span>${esc(e.charAt(0).toUpperCase() + e.slice(1))}. Старый файл сохранён рядом как profile.json.broken.${clean && hasProfiles ? " Вернуть настройку можно в «Настройки» → «Профили» → «Применить»." : ""}</span><button class="btn small quiet" data-banner="store">Понятно</button>`);
   }
-  // Метку «оборвалось» сервис ставит в начале каждой записи и снимает в конце, поэтому опрос часто ловит её посреди
-  // нормальной записи. Обрыв — только если метка держится два опроса подряд, когда клавиатура свободна и задач нет.
+  // Метку «оборвалось» сервис ставит в начале каждой записи и снимает в конце, поэтому опрос часто ловит ее посреди
+  // нормальной записи. Обрыв - только если метка держится два опроса подряд, когда клавиатура свободна и задач нет
   const idle = !st.busy && st.job?.status !== "running";
   unsyncedSeen = st.unsynced && idle ? unsyncedSeen + 1 : 0;
   const broken = unsyncedSeen >= 2;
@@ -252,7 +250,7 @@ function renderOffline(msg) {
 }
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 
-// ---------- горячие клавиши ----------
+// горячие клавиши
 function typing(e) { const t = e.target; return t.closest?.("input, textarea, select, [contenteditable]"); }
 document.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.code === "KeyK") { e.preventDefault(); openPalette(); return; }
@@ -265,7 +263,7 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("keyup", (e) => { if (!typing(e)) current?.onKey?.(e, "up"); });
 
-// ---------- команды палитры ----------
+// команды палитры
 addCommands(() => [
   ...PAGES.map((p) => ({ title: p.title, group: "Раздел", run: () => go(p.id) })),
   { title: "Записать раскладку в клавиатуру", group: "Действие", keywords: "сохранить ctrl s", run: () => commitDraft(null, D.commitKeymap) },
@@ -283,7 +281,7 @@ addCommands(() => [
 // занята ли клавиатура: тогда действие не отправляем, а говорим почему
 function busyToast() { const b = blockReason(); if (b) { toast(b[0], { sub: b[1], kind: "err" }); return true; } return false; }
 
-// ---------- запуск ----------
+// запуск
 async function boot() {
   applyMotion();
   startStarfield();

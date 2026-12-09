@@ -1,10 +1,10 @@
-// «Пульт телеметрии» — главный рисунок «Обзора», набор anatomy (vendor/anatomy/iso-kit.js).
-// Настоящий прибор на верстаке, а не схема: две смотровые колбы (занятая RAM и видеопамять — уровень жидкости),
+// «Пульт телеметрии» - главный рисунок «Обзора», набор anatomy (vendor/anatomy/iso-kit.js)
+// Настоящий прибор на верстаке, а не схема: две смотровые колбы (занятая RAM и видеопамять - уровень жидкости),
 // два стрелочных прибора (загрузка CPU и GPU, шкала 270°), клавиша на переключателе, которая нажимается в такт
-// твоей печати, и табло с числом нажатий за сегодня. Всё, что показывает рисунок, берётся из /api/stats и
-// /api/status. Статика собирается один раз; живые части (стрелки, жидкость, клавиша, табло) меняют атрибуты.
-import * as k from "../../vendor/anatomy/iso-kit.js";
-import { reduceMotion } from "../core/dom.js";
+// твоей печати, и табло с числом нажатий за сегодня. Все, что показывает рисунок, берется из /api/stats и
+// /api/status. Статика собирается один раз; живые части (стрелки, жидкость, клавиша, табло) меняют атрибуты
+import * as k from "../../../vendor/anatomy/iso-kit.js";
+import { reduceMotion } from "../../core/dom.js";
 
 const W = 760, H = 400;
 const BENCH = { x: -158, y: -60, w: 316, d: 120, r: 8 }, BENCH_H = 10, FOOT_H = 5;
@@ -28,7 +28,7 @@ export function mountRig(host) {
   const angleOf = (f) => UP - (SWEEP / 2) * Math.PI / 180 + Math.max(0, Math.min(1, f)) * SWEEP * Math.PI / 180;
   const out = [];
 
-  // ---------- верстак: ножки, плита с фаской, паз, винты, линейка, табличка ----------
+  // верстак: ножки, плита с фаской, паз, винты, линейка, табличка
   out.push(`<path class="iso-halo" d="${k.haloOf(BENCH, -BENCH_H - FOOT_H, BENCH_H, P)}"/>`);
   const feet = k.corners(BENCH, 20).sort((a, b) => k.depthOf([...a, 0], P) - k.depthOf([...b, 0], P));
   for (const [x, y] of feet) {
@@ -51,7 +51,7 @@ export function mountRig(host) {
   for (let i = 0; i < 2; i++) out.push(L(k.lineOnTop([plate.x + 5, plate.y + 10.5 + i * 3], [plate.x + plate.w - 8 - i * 10, plate.y + 10.5 + i * 3], 0.8, P), { tone: "faint", free: true }));
   out.push(D([at([plate.x + 2.2, plate.y + 2.2, 0.8]), at([plate.x + plate.w - 2.2, plate.y + plate.d - 2.2, 0.8])], { size: 0.42 }));
 
-  // ---------- распределительная коробка сзади и кабели от неё к приборам (по ним бегут импульсы) ----------
+  // распределительная коробка сзади и кабели от нее к приборам (по ним бегут импульсы)
   const glands = [-18, -6, 6];
   const wire = (pts, flow) => k.wireSvg(at(pts[0]), at(pts[pts.length - 1]), { via: pts.slice(1, -1).map(at), tone: "lo", flow, size: 1.1 });
   out.push(wire([[TUBES[0].at[0] + 6, TUBES[0].at[1] - 7, 0.3], [TUBES[0].at[0] + 6, -42, 0.3], [JBOX.x + 20 + glands[0], -42, 0.3]], true));
@@ -59,7 +59,7 @@ export function mountRig(host) {
   out.push(wire([[DIALS[1].at[0] - 6, DIALS[1].at[1] - 15, 0.3], [DIALS[1].at[0] - 6, -34, 0.3], [JBOX.x + 20 + glands[2], -34, 0.3], [JBOX.x + 20 + glands[2], JBOX.y + JBOX.d + 0.6, 0.3]], true));
   out.push(wire([[KEY[0] - 12, KEY[1] - 6, 0.3], [KEY[0] - 12, -46, 0.3], [JBOX.x + JBOX.w, -46, 0.3]], true));
 
-  // ---------- предметы сзади вперёд ----------
+  // предметы сзади вперед
   const live = {};
   const items = [
     { at: [JBOX.x + JBOX.w / 2, JBOX.y + JBOX.d / 2], draw: jbox },
@@ -78,7 +78,7 @@ export function mountRig(host) {
       const x = JBOX.x + 20 + g, y = JBOX.y + JBOX.d;
       o.push(S(k.slabOf({ x: x - 2.2, y, w: 4.4, d: 2.4, r: 1.2 }, 1.2, 4, P, 3), { tone: "mid", crease: "none" }));
     }
-    o.push(D([at([JBOX.x + 5, JBOX.y + JBOX.d, JBOX_H - 3])], { size: 0.8, tone: "hi", pulse: true }));   // огонёк питания
+    o.push(D([at([JBOX.x + 5, JBOX.y + JBOX.d, JBOX_H - 3])], { size: 0.8, tone: "hi", pulse: true }));   // огонек питания
     return o.join("");
   }
 
@@ -88,7 +88,7 @@ export function mountRig(host) {
     o.push(k.faceTextSvg(k.topMatrix([x - 6, y + 15], 0, P, "x"), id === "ram" ? "RAM" : "VRAM", { size: 3.6, tone: "mid" }));   // гравировка на верстаке
     o.push(D(k.circleRing(x, y, 7, 6).map(([a, b]) => at([a, b, 2])), { size: 0.4 }));        // винты фланца
     o.push(S(k.cylinder(x, y, TUBE_R + 1.6, 2, TUBE_Z0 - 2, P, 32, 0.4), { tone: "mid" }));   // нижний стакан
-    // жидкость — живая часть: столб, высота которого = доля занятой памяти
+    // жидкость - живая часть: столб, высота которого = доля занятой памяти
     o.push(`<g data-fluid="${id}"></g>`);
     // стекло: контур трубки и деления шкалы спереди; сквозь него видно жидкость
     const gl = TUBE_Z0, gh = TUBE_Z0 + TUBE_H;
@@ -118,13 +118,13 @@ export function mountRig(host) {
     o.push(S(k.cylinder(x, y, 3, 9, DIAL_Z - 9, P, 24), { tone: "mid", crease: "none" }));   // стойка
     o.push(L(k.sideArc(x, y, 3, 17, P, 12), { tone: "lo" }));
     o.push(S(k.cylinder(x, y, DIAL_R, DIAL_Z, DIAL_H, P, 72, 0.8), { tone: "hi", crease: "lo" }));   // корпус
-    o.push(L(k.knurl(x, y, DIAL_R, DIAL_TOP - 3.4, DIAL_TOP, 96, P, 0.3), { tone: "lo" }));         // рифлёный безель
+    o.push(L(k.knurl(x, y, DIAL_R, DIAL_TOP - 3.4, DIAL_TOP, 96, P, 0.3), { tone: "lo" }));         // рифленый безель
     o.push(L(k.sideArc(x, y, DIAL_R, DIAL_TOP - 3.4, P, 40), { tone: "faint" }));
     o.push(L(k.ring(x, y, DIAL_R - 2.4, DIAL_TOP, P, 72), { tone: "lo" }));
     const from = angleOf(0), span = SWEEP * Math.PI / 180;
     const t = k.radialTicks(x, y, DIAL_R - 3.4, 50, 5, DIAL_TOP, [1.4, 3.2], P, from, span);
     o.push(L(t.minor, { tone: "lo" }), L(t.major, { tone: "mid" }));
-    // красная зона 85–100 %: дуга внутри шкалы
+    // красная зона 85-100 %: дуга внутри шкалы
     const arc = [];
     for (let i = 0; i <= 12; i++) { const a = angleOf(0.85 + 0.15 * i / 12); arc.push([x + Math.sin(a) * (DIAL_R - 7.4), y - Math.cos(a) * (DIAL_R - 7.4)]); }
     o.push(L(k.onTop(arc, DIAL_TOP, P), { tone: "red" }));
@@ -147,7 +147,7 @@ export function mountRig(host) {
     o.push(S(k.slabOf(house, 2.4, KEY_Z - 2.4, P, 3, 0.6), { tone: "mid" }));                 // корпус переключателя
     o.push(D([at([house.x + 3, house.y + house.d, KEY_Z - 2.8])], { size: 0.8, tone: "lo" }));
     o.push(`<g data-led>${D([at([house.x + 3, house.y + house.d, KEY_Z - 2.8])], { size: 0.8, tone: "hi" })}</g>`);
-    // колпачок — освещённая деталь рисунка: он нажимается в такт печати
+    // колпачок - освещенная деталь рисунка: он нажимается в такт печати
     const cap = { x: x - 10, y: y - 10, w: 20, d: 20, r: 2.4 };
     const capArt = S(k.slabOf(cap, KEY_Z + KEY_TRAVEL, 7, P, 4, 1.2), { tone: "hi", lit: true })
       + L(k.planOutline(k.insetPlan(cap, 3.2), KEY_Z + KEY_TRAVEL + 7, P, 4), { tone: "lit" })
@@ -160,7 +160,7 @@ export function mountRig(host) {
     const o = [S(k.slabOf(LCD, 0, LCD_H, P, 3, 0.8), { tone: "mid" })];
     o.push(D(k.corners(LCD, 2.4).map(([a, b]) => at([a, b, LCD_H])), { size: 0.45 }));
     o.push(L(k.planOutline(k.insetPlan(LCD, 3), LCD_H, P, 3), { tone: "faint" }));
-    // окно табло на передней грани (+y): тёмное стекло и цифры в плоскости грани
+    // окно табло на передней грани (+y): темное стекло и цифры в плоскости грани
     const fy = LCD.y + LCD.d, win = [[LCD.x + 4, fy, LCD_H - 3.5], [LCD.x + LCD.w - 4, fy, LCD_H - 3.5], [LCD.x + LCD.w - 4, fy, 4], [LCD.x + 4, fy, 4]];
     o.push(`<path class="rig-glass" d="${k.pathOf(win.map(at), true)}"/>`);
     o.push(`<g data-lcd transform="${k.sideMatrix([LCD.x + LCD.w - 6.5, fy], LCD_H - 6, P, "left")}"><text class="rig-digits" font-size="8.6" text-anchor="end" y="5.6">0</text></g>`);
@@ -175,7 +175,7 @@ export function mountRig(host) {
   live.fluid = Object.fromEntries(TUBES.map((t) => [t.id, svg.querySelector(`[data-fluid="${t.id}"]`)]));
   live.cap = svg.querySelector("[data-cap]"); live.led = svg.querySelector("[data-led]"); live.lcd = svg.querySelector("[data-lcd] text");
 
-  // ---------- живое: экспоненциальное следование к значениям, нажатия клавиши пружиной ----------
+  // живое: экспоненциальное следование к значениям, нажатия клавиши пружиной
   const want = { cpu: 0, gpu: 0, ram: 0, vram: 0 }, cur = { cpu: 0, gpu: 0, ram: 0, vram: 0 };
   const press = { at: 0, rate: 0, queue: 0, next: 0 };
   let frame = 0, last = 0, visible = true, alive = true;
@@ -219,7 +219,7 @@ export function mountRig(host) {
   draw();
 
   return {
-    // доли 0..1; null — данных нет (тогда стрелка на нуле)
+    // доли 0..1; null - данных нет (тогда стрелка на нуле)
     set(v) { for (const key in want) if (v[key] != null) want[key] = v[key]; run(); },
     // n нажатий за последнюю секунду: проигрываем их равномерно, не больше 8 в секунду
     taps(n) { if (n <= 0 || reduceMotion()) return; press.queue = Math.min(8, press.queue + n); press.gap = 1000 / Math.max(1, Math.min(8, n)); run(); },

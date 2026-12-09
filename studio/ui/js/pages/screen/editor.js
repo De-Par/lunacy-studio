@@ -1,12 +1,12 @@
-// Редактор экрана: из видео, анимации или картинки — кадры 240×135 RGB565 для слота клавиатуры.
-// Всё считается в браузере: правки не трогают флеш, пишет только финальная заливка.
-// Рамка железа (команда 04 72): до 69 кадров, задержка кадра = байт × 2 мс (1…255 → 2…510 мс).
+// Редактор экрана: из видео, анимации или картинки - кадры 240×135 RGB565 для слота клавиатуры
+// Все считается в браузере: правки не трогают флеш, пишет только финальная заливка
+// Рамка железа (команда 04 72): до 69 кадров, задержка кадра = байт × 2 мс (1…255 → 2…510 мс)
 
 export const W = 240, H = 135, MAX_FRAMES = 69, FRAME_BYTES = W * H * 2;
-export const DELAY_MIN = 20, DELAY_MAX = 510;          // ниже 20 мс прошивка кадр не успеет показать — не обещаем
+export const DELAY_MIN = 20, DELAY_MAX = 510;          // ниже 20 мс прошивка кадр не успеет показать - не обещаем
 export const FPS_MIN = 2, FPS_MAX = 20, FPS_DEFAULT = 10;
 export const MAX_FILE = 2 * 1024 ** 3;                 // файл не уходит на сервер, читаем его по кусочкам
-const CACHE_SIDE = 960;                                // кадры источника держим уменьшенными: 69 кадров 4K — это 2 ГБ
+const CACHE_SIDE = 960;                                // кадры источника держим уменьшенными: 69 кадров 4K - это 2 ГБ
 
 export const ACCEPT = "video/*,image/*,.mp4,.m4v,.webm,.mov,.mkv,.gif,.webp,.apng,.png,.jpg,.jpeg,.bmp,.avif";
 const VIDEO_RE = /\.(mp4|m4v|webm|mov|mkv|ogv)$/i;
@@ -21,7 +21,7 @@ export function defaults() {
   };
 }
 
-// ---------- источники ----------
+// источники
 // src = { kind: "video"|"anim"|"image", name, size, w, h, duration, frameAt(t) → ImageBitmap (не закрывать), close() }
 
 export function kindOf(file) {
@@ -37,7 +37,7 @@ export async function open(file) {
   return kind === "video" ? openVideo(file) : openImage(file);
 }
 
-// Готовая картинка (фон, пустая карточка) как источник.
+// Готовая картинка (фон, пустая карточка) как источник
 export async function fromCanvas(canvas, name) {
   const bmp = await createImageBitmap(canvas);
   return still(bmp, name, 0);
@@ -113,7 +113,7 @@ async function openImage(file) {
       throw new Error(`Не удалось открыть «${file.name}»: файл повреждён или формат не тот. Попробуй другой.`);
     }
   }
-  // Без ImageDecoder (не Chrome/Edge): картинка открывается, но у анимации берём только первый кадр.
+  // Без ImageDecoder (не Chrome/Edge): картинка открывается, но у анимации берем только первый кадр
   let bmp;
   try { bmp = await createImageBitmap(file); }
   catch { throw new Error(`Не удалось открыть «${file.name}»: файл повреждён или это не картинка.`); }
@@ -125,14 +125,14 @@ async function openImage(file) {
 }
 
 async function animation(dec, file, n) {
-  // Длительности кадров: декодируем каждый кадр по разу, сам кадр сразу отпускаем.
+  // Длительности кадров: декодируем каждый кадр по разу, сам кадр сразу отпускаем
   const starts = [], durs = [];
   let t = 0, w = 0, h = 0;
   for (let i = 0; i < n; i++) {
     const { image } = await dec.decode({ frameIndex: i });
     if (!i) { w = image.displayWidth; h = image.displayHeight; }
     const d = image.duration ? image.duration / 1e6 : 0.1;
-    starts.push(t); durs.push(d > 0.005 ? d : 0.1);   // нулевая задержка в GIF — по обычаю браузеров 100 мс
+    starts.push(t); durs.push(d > 0.005 ? d : 0.1);   // нулевая задержка в GIF - по обычаю браузеров 100 мс
     t += durs[i];
     image.close();
   }
@@ -157,7 +157,7 @@ async function animation(dec, file, n) {
   };
 }
 
-// Начальные правки под источник: GIF до 69 кадров — как в файле; иначе плавный фрагмент от начала.
+// Начальные правки под источник: GIF до 69 кадров - как в файле; иначе плавный фрагмент от начала
 export function initFor(src, prev) {
   const e = { ...defaults(), ...(prev ? { fit: prev.fit, bg: prev.bg, bright: prev.bright, contrast: prev.contrast,
     satur: prev.satur, sharp: prev.sharp, dither: prev.dither, text: { ...prev.text } } : {}) };
@@ -168,10 +168,10 @@ export function initFor(src, prev) {
   return e;
 }
 
-// ---------- план кадров ----------
+// план кадров
 const quant = (ms) => Math.min(DELAY_MAX, Math.max(DELAY_MIN, Math.round(ms / 2) * 2));
 export const budget = (e) => (e.pingpong ? Math.floor((MAX_FRAMES + 2) / 2) : MAX_FRAMES);
-// Самый длинный отрезок, который «плавный фрагмент» уложит в бюджет при текущих кадрах/с и скорости.
+// Самый длинный отрезок, который «плавный фрагмент» уложит в бюджет при текущих кадрах/с и скорости
 export const maxSpan = (e) => (budget(e) * e.speed) / e.fps;
 
 export function plan(src, e) {
@@ -204,7 +204,7 @@ export function plan(src, e) {
   return frames;
 }
 
-// Сводка для человека: сколько кадров, сколько длится петля, во сколько раз быстрее оригинала.
+// Сводка для человека: сколько кадров, сколько длится петля, во сколько раз быстрее оригинала
 export function summary(src, e) {
   const f = plan(src, e);
   const loop = f.reduce((a, x) => a + x.delay, 0) / 1000;
@@ -214,14 +214,14 @@ export function summary(src, e) {
   return { frames: f.length, unique, loop, speedup, delay: f[0].delay };
 }
 
-// ---------- рендер ----------
+// рендер
 export function renderer() {
   const cv = document.createElement("canvas"); cv.width = W; cv.height = H;
   const g = cv.getContext("2d", { willReadFrequently: true });
   return {
     canvas: cv,
-    // Кадр источника → ImageData 240×135 до квантования (с цветом, резкостью, рисунком и текстом).
-    // overlay — слой «Рисунок» (canvas 240×135 с прозрачностью), ложится поверх каждого кадра.
+    // Кадр источника → ImageData 240×135 до квантования (с цветом, резкостью, рисунком и текстом)
+    // overlay - слой «Рисунок» (canvas 240×135 с прозрачностью), ложится поверх каждого кадра
     draw(img, e, overlay = null) {
       const geo = geometry(img.width, img.height, e);
       g.save();
@@ -251,7 +251,7 @@ export function renderer() {
   };
 }
 
-// Геометрия кадра: размер картинки после поворота, масштаб «с обрезкой»/«целиком» × zoom, центр (cx, cy) в долях.
+// Геометрия кадра: размер картинки после поворота, масштаб «с обрезкой»/«целиком» × zoom, центр (cx, cy) в долях
 export function geometry(w, h, e) {
   const turned = e.rotate % 180 !== 0;
   const ow = turned ? h : w, oh = turned ? w : h;
@@ -263,7 +263,7 @@ export function geometry(w, h, e) {
   return { x, y, dw, dh, sw: w * s, sh: h * s, s };
 }
 
-// Сдвиг картинки мышью: на сколько поменять cx, cy, чтобы она ушла на (dx, dy) пикселей экрана.
+// Сдвиг картинки мышью: на сколько поменять cx, cy, чтобы она ушла на (dx, dy) пикселей экрана
 export function pan(img, e, dx, dy) {
   const { dw, dh } = geometry(img.width, img.height, e);
   const cl = (v) => Math.min(1, Math.max(0, v));
@@ -314,8 +314,8 @@ function drawText(g, t) {
   });
 }
 
-// ImageData → RGB565 LE (как ждёт прошивка) + превью ровно из тех же 65 тысяч цветов.
-// Сглаживание полос — Флойд–Стейнберг: ошибка округления уходит соседям, градиенты не ступенятся.
+// ImageData → RGB565 LE (как ждет прошивка) + превью ровно из тех же 65 тысяч цветов
+// Сглаживание полос - Флойд-Стейнберг: ошибка округления уходит соседям, градиенты не ступенятся
 export function to565(id, dither) {
   const src = id.data, n = W * H;
   const buf = new Float32Array(n * 3);
@@ -349,7 +349,7 @@ export function to565(id, dither) {
   return { bytes, preview: prev };
 }
 
-// Полоска миниатюр для шкалы времени.
+// Полоска миниатюр для шкалы времени
 export async function filmstrip(src, n, hgt = 36) {
   if (!src || src.kind === "image") return [];
   const out = [];

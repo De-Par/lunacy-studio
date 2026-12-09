@@ -1,6 +1,6 @@
-// Узоры для экранчика: зацикленные анимации 240×135, которые рисуются кодом. Каждый узор — функция фазы
-// p ∈ [0, 1): кадр при p = 1 совпадает с кадром при p = 0, поэтому петля на клавиатуре идёт без рывка.
-// Отдают тот же источник, что видео и GIF (screen-edit.js), поэтому к ним применяется весь редактор.
+// Узоры для экранчика: зацикленные анимации 240×135, которые рисуются кодом. Каждый узор - функция фазы
+// p ∈ [0, 1): кадр при p = 1 совпадает с кадром при p = 0, поэтому петля на клавиатуре идет без рывка
+// Отдают тот же источник, что видео и GIF (screen/editor.js), поэтому к ним применяется весь редактор
 
 const W = 240, H = 135, TAU = Math.PI * 2;
 
@@ -13,7 +13,7 @@ export const PALETTES = [
   { id: "mono", name: "Мел", bg: "#000000", a: "#ffffff", b: "#9aa3b5", c: "#5b6275" },
 ];
 
-// Своя палитра из одного цвета: тёмный фон того же оттенка, сам цвет, светлее и дополнительный.
+// Своя палитра из одного цвета: темный фон того же оттенка, сам цвет, светлее и дополнительный
 export function paletteFrom(hex) {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
   const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
@@ -31,7 +31,7 @@ export function paletteFrom(hex) {
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
-// Детерминированный генератор: один и тот же узор с теми же настройками всегда одинаков.
+// Детерминированный генератор: один и тот же узор с теми же настройками всегда одинаков
 function rng(seed) {
   let s = seed >>> 0;
   return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -39,7 +39,7 @@ function rng(seed) {
 
 const dot = (g, x, y, r, col, a = 1) => { g.globalAlpha = a; g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); g.globalAlpha = 1; };
 
-// ---------- узоры: draw(g, p, P, o, R) — o.density 0..1, R — заготовленные случайные числа ----------
+// узоры: draw(g, p, P, o, R) - o.density 0..1, R - заготовленные случайные числа
 export const PATTERNS = [
   { id: "stars", name: "Звёздный дрейф", d: "Звёзды плывут слоями, ближние быстрее",
     prep: (o, r) => Array.from({ length: Math.round(60 + o.density * 220) }, () => ({ x: r() * W, y: r() * H, z: 1 + ((r() * 3) | 0), ph: r() })),
@@ -149,7 +149,7 @@ export const PATTERNS = [
       const cx = W / 2, cy = H / 2, R = 44;
       dot(g, cx, cy, R, "#1a1f2e");
       g.save(); g.beginPath(); g.arc(cx, cy, R, 0, TAU); g.clip();
-      const ph = p * TAU, x = Math.cos(ph) * R;                            // терминатор — эллипс со сжатием cos(фазы)
+      const ph = p * TAU, x = Math.cos(ph) * R;                            // терминатор - эллипс со сжатием cos(фазы)
       g.fillStyle = P.b; g.beginPath();
       if (p < 0.5) { g.arc(cx, cy, R, -Math.PI / 2, Math.PI / 2); g.ellipse(cx, cy, Math.abs(x), R, 0, Math.PI / 2, -Math.PI / 2, x > 0); }
       else { g.arc(cx, cy, R, Math.PI / 2, -Math.PI / 2); g.ellipse(cx, cy, Math.abs(x), R, 0, -Math.PI / 2, Math.PI / 2, x > 0); }
@@ -191,7 +191,7 @@ export const PATTERNS = [
     } },
 ];
 
-// Источник для редактора: n кадров на петлю seconds секунд, кадры кешируются.
+// Источник для редактора: n кадров на петлю seconds секунд, кадры кешируются
 export function patternSource(id, { palette, seconds = 4, frames = 40, density = 0.5, seed = 7 } = {}) {
   const pat = PATTERNS.find((x) => x.id === id) || PATTERNS[0];
   const P = palette || PALETTES[0];
@@ -218,7 +218,7 @@ export function patternSource(id, { palette, seconds = 4, frames = 40, density =
   };
 }
 
-// Маленькая живая миниатюра узора для каталога (canvas 120×68, ~12 кадров/с).
+// Маленькая живая миниатюра узора для каталога (canvas 120×68, ~12 кадров/с)
 export function thumb(cv, id, palette) {
   const pat = PATTERNS.find((x) => x.id === id), P = palette || PALETTES[0];
   const big = document.createElement("canvas"); big.width = W; big.height = H;

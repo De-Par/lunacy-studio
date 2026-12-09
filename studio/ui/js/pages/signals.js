@@ -1,19 +1,19 @@
-// Раздел «Сигналы»: клавиатура подсказывает и сообщает, не отвлекая.
-// Подсказчик горячих клавиш, индикатор раскладки, Claude Code, фокус-таймер, тепловая карта.
-// Всё это рисует сервис поверх подсветки, пока он запущен.
+// Раздел «Сигналы»: клавиатура подсказывает и сообщает, не отвлекая
+// Подсказчик горячих клавиш, индикатор раскладки, Claude Code, фокус-таймер, тепловая карта
+// Все это рисует сервис поверх подсветки, пока он запущен
 import { $, $$, esc, on, fmt, hex, keepFocus, fresh } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { store, local, on as onTopic } from "../core/store.js";
 import { get, post } from "../core/api.js";
 import { toast, toastError, act, confirmDialog, setMsg } from "../core/feedback.js";
-import { createChart } from "../chart/real.js";
-import { keys, keyByHid, fullName } from "../core/keydata.js";
+import { createChart } from "../chart/keyboard-iso.js";
+import { keys, keyByHid, fullName, modifierLabel } from "../core/keydata.js";
 
-// имена клавиш из hotkeys.json → HID: таблицу отдаёт сервис (NAME_TO_HID в studio/keys.py)
+// имена клавиш из hotkeys.json → HID: таблицу отдает сервис (NAME_TO_HID в studio/keys.py)
 const nameHid = (name) => store.server.hotkeys.name_hid?.[name];
 const MOD_HIDS = { ctrl: [0xe0, 0xe4], shift: [0xe1, 0xe5], alt: [0xe2, 0xe6], win: [0xe3] };
 const MOD_LABEL = { ctrl: "Ctrl", shift: "Shift", alt: "Alt", win: "Win" };
-const comboText = (c) => c.split("+").map((m) => MOD_LABEL[m] || m).join("+");
+const comboText = (c) => c.split("+").map((m) => modifierLabel(MOD_LABEL[m] || m)).join("+");
 const keyText = (name) => ({ Right: "→", Left: "←", Up: "↑", Down: "↓", Space: "Пробел", Delete: "Del", PageUp: "PgUp", PageDown: "PgDn" })[name] || name;
 const CLAUDE = {
   idle: ["Не занят", "Claude Code сейчас ничего не делает."],
@@ -87,14 +87,14 @@ function setView(view, force) {
   view === "heat" ? renderHeat() : renderHk();
 }
 
-// ================= созвездия горячих клавиш =================
+// созвездия горячих клавиш
 function combosFor(app) {
   const A = store.server.hotkeys.apps, set = new Set(Object.keys(A.common.combos));
   if (app !== "common") Object.keys(A[app].combos).forEach((c) => set.add(c));
   const order = ["ctrl", "alt", "shift", "win", "ctrl+shift", "ctrl+alt", "alt+shift", "ctrl+win", "shift+win", "ctrl+alt+shift"];
   return [...set].sort((a, b) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99));
 }
-// общие сочетания, поверх — сочетания программы (как keys_for в live.py)
+// общие сочетания, поверх - сочетания программы (как keys_for в live.py)
 function entries(app, combo) {
   const A = store.server.hotkeys.apps, out = new Map();
   for (const name of ["common", app]) {
@@ -187,7 +187,7 @@ function flashKeys(lis, rgb, seconds = 1.2) {
   post("/api/live/flash", { keys: lis, rgb, seconds }).catch(toastError);
 }
 
-// ================= тепловая карта =================
+// тепловая карта
 function heatData() {
   const heat = store.status?.heatmap || store.server.heatmap || {};
   const total = Object.values(heat).reduce((a, b) => a + b, 0);
@@ -224,13 +224,13 @@ function renderHeat() {
       store.server.profile.smart.heatmap_count = on_;
       if (on_ && !store.server.heatmap_since) store.server.heatmap_since = new Date().toISOString().slice(0, 10);
       renderHeat();
-      setMsg($("#heatMsg", v.root), on_ ? "Считаю нажатия" : "Подсчёт остановлен", "ok"); // после перерисовки, иначе сообщение пропадёт
+      setMsg($("#heatMsg", v.root), on_ ? "Считаю нажатия" : "Подсчёт остановлен", "ok"); // после перерисовки, иначе сообщение пропадет
     } else e.target.checked = !on_;
   };
 }
 
 const compact = (n) => (n >= 10000 ? Math.round(n / 1000) + "k" : n >= 1000 ? (n / 1000).toFixed(1).replace(".0", "") + "k" : String(n));
-// та же формула, что рисует клавиатура (live.py): оттенок от синего к красному, яркость растёт как √x
+// та же формула, что рисует клавиатура (live.py): оттенок от синего к красному, яркость растет как √x
 function heatColor(x) {
   const h = (1 - x) * .66, vv = .08 + .92 * Math.sqrt(x), i = Math.floor(h * 6), f = h * 6 - i;
   const p = 0, q = vv * (1 - f), t = vv * f;
@@ -238,8 +238,8 @@ function heatColor(x) {
   return [r * 255 | 0, g * 255 | 0, b * 255 | 0];
 }
 
-// ================= карточки справа =================
-// Полоска колпачков: что загорится на клавиатуре — показано, а не описано. keys: [подпись, цвет?, класс?].
+// карточки справа
+// Полоска колпачков: что загорится на клавиатуре - показано, а не описано. keys: [подпись, цвет?, класс?]
 function strip(keys, cls, label) {
   return `<div class="demo-strip ${cls}" role="img" aria-label="${esc(label)}">${keys.map(([t, c, k], i) =>
     `<kbd class="${k || ""}" style="--i:${i}${c ? `;--c:${c}` : ""}">${esc(t)}</kbd>`).join("")}</div>`;
@@ -316,7 +316,7 @@ async function cardAction(a, b) {
   }
 }
 
-// ---------- Claude Code ----------
+// Сигналы Claude Code
 function claudeOff() {
   if (store.server.profile.smart.claude) return false;
   toast("Сигналы Claude Code выключены", { sub: "Включи переключатель в этой карточке — тогда клавиатура покажет сигнал" });
@@ -371,7 +371,7 @@ async function uninstallHooks(b) {
   }, { busy: "Отключаю…" });
 }
 
-// ---------- фокус-таймер ----------
+// фокус-таймер
 function renderTimer() { if (v) keepFocus(() => $("#timerCard", v.root), renderTimerNow); }
 function renderTimerNow() {
   const old = v && $("#timerCard", v.root); if (!old) return;
@@ -414,7 +414,7 @@ function tickTimer(t) {
   arc.style.strokeDashoffset = C; txt.textContent = `${v.timerMin}:00`; desc.textContent = "Время для одной задачи без отвлечений.";
 }
 
-// ---------- живые обновления из /api/status ----------
+// живые обновления из /api/status
 function live(st) {
   const lamp = $("#claudeCard .claude-state", v.root);
   if (lamp && lamp.dataset.s !== (st.live?.claude || "idle")) renderClaude();

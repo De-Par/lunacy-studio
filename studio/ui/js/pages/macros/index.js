@@ -1,14 +1,14 @@
-// Раздел «Макросы»: цепочки нажатий, пауз и кликов, которые клавиатура проигрывает сама.
-// Правки копятся черновиком (drafts.js) и уходят в клавиатуру одной кнопкой в нижней полосе.
-import { $, $$, esc, h, on, fmt } from "../core/dom.js";
-import { icon } from "../core/icons.js";
-import { store, local, blockReason } from "../core/store.js";
-import { post } from "../core/api.js";
-import { toast, toastError, confirmDialog, setMsg, wireDialog } from "../core/feedback.js";
-import { undoThis } from "../core/undo.js";
-import * as D from "../core/drafts.js";
-import { CODE_HID, HID_LIMIT, isModifierHid, hidName, keyByIndex, keyByHid, fullName, actionText, macroPreview, macroDuration, macroBytes, MACRO_LIMIT } from "../core/keydata.js";
-import { mountStage } from "./macros-stage.js";
+// Раздел «Макросы»: цепочки нажатий, пауз и кликов, которые клавиатура проигрывает сама
+// Правки копятся черновиком (drafts.js) и уходят в клавиатуру одной кнопкой в нижней полосе
+import { $, $$, esc, h, on, fmt } from "../../core/dom.js";
+import { icon } from "../../core/icons.js";
+import { store, local, blockReason } from "../../core/store.js";
+import { post } from "../../core/api.js";
+import { toast, toastError, confirmDialog, setMsg, wireDialog } from "../../core/feedback.js";
+import { undoThis } from "../../core/undo.js";
+import * as D from "../../core/drafts.js";
+import { CODE_HID, HID_LIMIT, isModifierHid, hidName, keyByIndex, keyByHid, fullName, actionText, macroPreview, macroDuration, macroBytes, MACRO_LIMIT, modifierLabel } from "../../core/keydata.js";
+import { mountStage } from "./stage.js";
 
 const MAX = 100;
 const REC_LIMIT = 600;              // шагов за одну запись
@@ -46,10 +46,9 @@ export default {
 
 const clampSel = (i) => Math.max(0, Math.min(list().length - 1, i | 0));
 
-// ================= отрисовка =================
 function render() {
   if (!v) return;
-  // кнопка нажата, но ещё не отпущена (правка поля применяется при потере фокуса): подмена разметки съела бы этот щелчок
+  // кнопка нажата, но еще не отпущена (правка поля применяется при потере фокуса): подмена разметки съела бы этот щелчок
   if (v.pressing) { v.renderLater = true; return; }
   const body = $("#mBody", v.root), ms = list();
   const newBtn = $("[data-a=new]", v.root);
@@ -83,7 +82,7 @@ function render() {
   mountStageFor();
 }
 
-// Сцена проигрывания пересоздаётся при каждой перерисовке редактора: шаги могли поменяться.
+// Сцена проигрывания пересоздается при каждой перерисовке редактора: шаги могли поменяться
 function mountStageFor() {
   v.stage?.destroy(); v.stage = null;
   const host = $("#mStage", v.root), m = cur();
@@ -217,14 +216,14 @@ function insertRow() {
     <button class="btn small quiet icon" data-a="ins-close" aria-label="Не вставлять">${icon("close")}</button></div>`;
 }
 
-// ---------- что наберёт: текст + сочетания вида [Ctrl+C] ----------
+// что наберет: текст + сочетания вида [Ctrl+C]
 function describe(acts, ru = false) {
   const held = new Set(); let shift = false, out = "";
   for (const [k, val] of acts) {
     if (k === "mdown") { out += "[клик]"; continue; }
     if (k !== "down" && k !== "up") continue;
     if (val === 0xe1 || val === 0xe5) { shift = k === "down"; continue; }
-    if (CHORD_MODS[val]) { k === "down" ? held.add(CHORD_MODS[val]) : held.delete(CHORD_MODS[val]); continue; }
+    if (CHORD_MODS[val]) { k === "down" ? held.add(modifierLabel(CHORD_MODS[val])) : held.delete(modifierLabel(CHORD_MODS[val])); continue; }
     if (k !== "down") continue;
     if (held.size) { out += `[${[...held, ...(shift ? ["Shift"] : [])].join("+")}+${hidName(val)}]`; continue; }
     out += macroPreview(shift ? [["down", 0xe1], ["down", val]] : [["down", val]], ru);
@@ -244,10 +243,10 @@ function warnings(m) {
   return out;
 }
 
-// ---------- запуск: на какую клавишу повесить ----------
-// Прошивка вешает макрос на одну физическую клавишу — в основном слое или в Fn-слое (то есть «Fn + клавиша»).
-// Сочетание вроде Ctrl+Shift+M ловит сама Studio (studio/combos.py): глотает его и печатает макрос через Windows.
-// Поэтому оно работает, пока Studio запущена, и в клавиатуру не пишется.
+// запуск: на какую клавишу повесить
+// Прошивка вешает макрос на одну физическую клавишу - в основном слое или в Fn-слое (то есть «Fn + клавиша»)
+// Сочетание вроде Ctrl+Shift+M ловит сама Studio (studio/combos.py): глотает его и печатает макрос через Windows
+// Поэтому оно работает, пока Studio запущена, и в клавиатуру не пишется
 const MODS = [["ctrl", "Ctrl"], ["shift", "Shift"], ["alt", "Alt"], ["win", "Win"]];
 const MOD_OF_HID = { 0xe0: "ctrl", 0xe4: "ctrl", 0xe1: "shift", 0xe5: "shift", 0xe2: "alt", 0xe6: "alt", 0xe3: "win", 0xe7: "win" };
 // занятые сочетания: после назначения они перестанут работать везде, пока запущена Studio
@@ -255,7 +254,11 @@ const BUSY = { "ctrl+C": "Копировать", "ctrl+V": "Вставить", "
   "ctrl+A": "Выделить всё", "ctrl+S": "Сохранить", "ctrl+F": "Найти", "ctrl+P": "Печать", "ctrl+N": "Новое окно", "ctrl+O": "Открыть",
   "ctrl+W": "Закрыть вкладку", "ctrl+T": "Новая вкладка", "alt+F4": "Закрыть окно", "alt+Tab": "Переключение окон",
   "ctrl+shift+Esc": "Диспетчер задач", "win+D": "Рабочий стол", "win+E": "Проводник", "win+R": "Выполнить", "win+V": "Буфер обмена" };
-const comboText = (mods, hid) => [...MODS.filter(([m]) => mods.includes(m)).map(([, t]) => t), hidName(hid)].join(" + ");
+const BUSY_MAC = { "win+C": "Копировать", "win+V": "Вставить", "win+X": "Вырезать", "win+Z": "Отменить",
+  "win+A": "Выделить всё", "win+S": "Сохранить", "win+F": "Найти", "win+P": "Печать", "win+N": "Новое окно",
+  "win+O": "Открыть", "win+W": "Закрыть окно", "win+Q": "Завершить программу", "win+T": "Новая вкладка",
+  "win+Space": "Spotlight", "win+Tab": "Переключить программу", "ctrl+Space": "Сменить источник ввода" };
+const comboText = (mods, hid) => [...MODS.filter(([m]) => mods.includes(m)).map(([, t]) => modifierLabel(t)), hidName(hid)].join(" + ");
 const triggers = () => D.triggersView();
 
 function assignHtml() {
@@ -280,11 +283,11 @@ function assignHtml() {
       <button class="btn small quiet" data-a="pick-cancel">Отмена</button></div>`;
   if (p.layer === "combo") {
     const ready = k && p.mods.length, txt = ready ? comboText(p.mods, k.hid) : "";
-    const busy = ready && BUSY[[...p.mods, hidName(k.hid)].join("+")];
+    const busy = ready && (store.server.platform?.name === "macOS" ? BUSY_MAC : BUSY)[[...p.mods, hidName(k.hid)].join("+")];
     const taken = ready && triggers().find((t) => t.hid === k.hid && t.mods.join() === p.mods.join() && t.macro !== v.sel);
     const shiftOnly = ready && p.mods.join() === "shift" && k.hid >= 0x04 && k.hid <= 0x38 && ![0x28, 0x29, 0x2a, 0x2b].includes(k.hid);
     return `<div class="m-pick">${seg}
-      <div class="row wrap m-mods" role="group" aria-label="Модификаторы">${MODS.map(([m, t]) => `<button class="key-toggle" data-pmod="${m}" aria-pressed="${p.mods.includes(m)}">${t}</button>`).join("")}
+      <div class="row wrap m-mods" role="group" aria-label="Модификаторы">${MODS.map(([m, t]) => `<button class="key-toggle" data-pmod="${m}" aria-pressed="${p.mods.includes(m)}">${modifierLabel(t)}</button>`).join("")}
         <span class="m-plus">+</span><span class="key-toggle main ${k ? "on" : ""}">${k ? esc(hidName(k.hid)) : "клавиша"}</span></div>
       ${ready ? `<div class="m-pick-sum"><kbd>${esc(txt)}</kbd><span>станет: <b>макрос «${esc(cur().name || `Макрос ${v.sel + 1}`)}»</b></span></div>` : ""}
       ${busy ? `<p class="note warn">${esc(txt)} — это «${esc(busy)}». Пока запущена Studio, оно перестанет работать во всех программах.</p>` : ""}
@@ -311,7 +314,7 @@ function pickKey(idx, mods = null) {
   if (!k) return;
   const p = v.pick;
   if (mods?.length) { p.layer = "combo"; p.mods = MODS.map(([m]) => m).filter((m) => mods.includes(m)); }
-  if (p.layer === "combo" && MOD_OF_HID[k.hid]) {       // щелчок по Ctrl/Shift/Alt/Win на карте — включить или снять
+  if (p.layer === "combo" && MOD_OF_HID[k.hid]) {       // щелчок по Ctrl/Shift/Alt/Win на карте - включить или снять
     const m = MOD_OF_HID[k.hid];
     p.mods = p.mods.includes(m) ? p.mods.filter((x) => x !== m) : MODS.map(([x]) => x).filter((x) => x === m || p.mods.includes(x));
     render(); return;
@@ -355,7 +358,7 @@ async function savePick() {
   D.setKeyAction(p.layer, p.key, { type: "macro", index: v.sel, mode: 1, count: 1 });   // перерисует страницу
   $("[data-a=pick-save]", v.root)?.classList.add("busy");
   try {
-    // с черновиком макросов — одной операцией вместе с ними; без него — только эта клавиша
+    // с черновиком макросов - одной операцией вместе с ними; без него - только эта клавиша
     const r = store.drafts.macros ? await D.commitMacros() : await D.commitKeymap((c) => c.layer === p.layer && c.key === p.key);
     const k = keyByIndex(p.key);
     toast(`«${cur().name || `Макрос ${v.sel + 1}`}» теперь на ${p.layer === "fn" ? "Fn + " : ""}${k ? fullName(k) : "клавише"}`, { sub: r?.message || "Записано в клавиатуру" });
@@ -400,7 +403,7 @@ function assigned(i, km = D.keymapView()) {
   return out;
 }
 
-// ---------- лента времени: шкала мс, точки нажатий, полосы удержания ----------
+// лента времени: шкала мс, точки нажатий, полосы удержания
 function drawTimeline() {
   const box = v && $("#tl", v.root); if (!box) return;
   if (v.roBox !== box) { v.ro.disconnect(); v.ro.observe(box); v.roBox = box; }
@@ -449,10 +452,9 @@ function drawTimeline() {
   if (!evs.length) s += `<text class="lbl" x="${W / 2}" y="${AX - 26}">лента пуста</text>`;
   box.innerHTML = s + labels + "</svg>";                  // подписи поверх полос удержания
 }
-const shortName = (hid) => ({ 0xe0: "Ctrl", 0xe4: "Ctrl", 0xe1: "Shift", 0xe5: "Shift", 0xe2: "Alt", 0xe6: "Alt", 0xe3: "Win", 0xe7: "Win", 0x2c: "␣", 0x28: "Enter", 0x2a: "⌫", 0x2b: "Tab", 0x29: "Esc",
-  0x2d: "-", 0x2e: "=", 0x2f: "[", 0x30: "]", 0x31: "\\", 0x33: ";", 0x34: "'", 0x35: "`", 0x36: ",", 0x37: ".", 0x38: "/" })[hid] || hidName(hid).replace(/^Num /, "N");
+const shortName = (hid) => modifierLabel(({ 0xe0: "Ctrl", 0xe4: "Ctrl", 0xe1: "Shift", 0xe5: "Shift", 0xe2: "Alt", 0xe6: "Alt", 0xe3: "Win", 0xe7: "Win", 0x2c: "␣", 0x28: "Enter", 0x2a: "⌫", 0x2b: "Tab", 0x29: "Esc",
+  0x2d: "-", 0x2e: "=", 0x2f: "[", 0x30: "]", 0x31: "\\", 0x33: ";", 0x34: "'", 0x35: "`", 0x36: ",", 0x37: ".", 0x38: "/" })[hid] || hidName(hid).replace(/^Num /, "N"));
 
-// ================= события =================
 function bind(root) {
   const offs = [];
   offs.push(on(root, "click", "[data-a]", (e, b) => action(b.dataset.a, b, e)));
@@ -507,18 +509,18 @@ function bind(root) {
     if (v.pick && v.capture == null && e.type === "keydown" && !e.repeat && !document.querySelector("dialog[open]")
         && !e.target.closest?.("input, textarea, select")) {
       if (e.key === "Escape") { v.pick = null; render(); return; }
-      if (e.code === "Tab") return;                       // Tab ведёт фокус, Enter и пробел нажимают кнопку в фокусе
+      if (e.code === "Tab") return;                       // Tab ведет фокус, Enter и пробел нажимают кнопку в фокусе
       if ((e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") && e.target.closest?.("button, a")) return;
       const hid = CODE_HID[e.code];
       e.preventDefault(); e.stopImmediatePropagation();
-      if (isModifierHid(hid)) return;                     // ждём основную клавишу: Ctrl, Shift… только зажаты
+      if (isModifierHid(hid)) return;                     // ждем основную клавишу: Ctrl, Shift… только зажаты
       const mods = [e.ctrlKey && "ctrl", e.shiftKey && "shift", e.altKey && "alt", e.metaKey && "win"].filter(Boolean);
       const k = keyByHid(hid);
       if (k) pickKey(k.key_index, mods);
       return;
     }
     if (v.capture == null || document.querySelector("dialog[open]")) return;
-    if (e.code === "Tab") { if (e.type === "keydown") { v.capture = null; render(); } return; } // Tab — отмена, фокус идёт дальше
+    if (e.code === "Tab") { if (e.type === "keydown") { v.capture = null; render(); } return; } // Tab - отмена, фокус идет дальше
     e.preventDefault(); e.stopImmediatePropagation();
     if (e.type !== "keydown" || e.repeat) return;
     const hid = CODE_HID[e.code];
@@ -559,7 +561,7 @@ function selectMacro(i, focus) {
 
 const recBusy = () => { if (!v?.rec) return false; toast("Идёт запись нажатий", { sub: "Останови её кнопкой «Стоп» или отмени" }); return true; };
 
-// Макрос, созданный кнопкой пустого состояния, убираем, если человек передумал (отмена текста или записи).
+// Макрос, созданный кнопкой пустого состояния, убираем, если человек передумал (отмена текста или записи)
 function dropIfFresh() {
   const i = v?.freshIdx; if (v) v.freshIdx = null;
   if (i != null && list()[i] && !list()[i].actions.length && list().length === i + 1) D.undoMacros();
@@ -583,7 +585,7 @@ async function action(a, btn) {
     case "dup": {
       if (list().length >= MAX) return;
       const i = v.sel;
-      // копия — в конец: номера остальных не сдвигаются, клавиши и сочетания остаются на своих макросах
+      // копия - в конец: номера остальных не сдвигаются, клавиши и сочетания остаются на своих макросах
       D.updateMacros((d) => { const { _o, ...copy } = structuredClone(d[i]); d.push({ ...copy, name: `${d[i].name} (копия)`.slice(0, 40) }); });
       selectMacro(list().length - 1);
       return toast("Макрос продублирован", { undo: undoThis("macros") });
@@ -609,7 +611,7 @@ function createMacro() {
   $(".m-name", v.root)?.select();
 }
 
-// ---------- шаги ----------
+// шаги
 function pairOf(a, i, val, downKind = "down", upKind = "up") {
   if (a[i][0] === downKind) { for (let j = i + 1; j < a.length; j++) if (a[j][0] === upKind && a[j][1] === val) return j; }
   else if (a[i][0] === upKind) { for (let j = i - 1; j >= 0; j--) if (a[j][0] === downKind && a[j][1] === val) return j; }
@@ -633,7 +635,7 @@ function addStep(kind, at) {
     pause: [["delay", 100]],
     click: [["mdown", 1], ["delay", def], ["mup", 1]],
   }[kind];
-  // перед новым шагом нужна пауза, если предыдущий — не пауза
+  // перед новым шагом нужна пауза, если предыдущий - не пауза
   const a = cur().actions;
   const lead = at > 0 && a[at - 1]?.[0] !== "delay" && kind !== "pause" ? [["delay", def]] : [];
   D.updateMacros((d) => d[v.sel].actions.splice(at, 0, ...lead, ...ins));
@@ -680,7 +682,7 @@ async function tempo() {
   dlg.remove();
 }
 
-// ---------- из текста ----------
+// из текста
 async function fromText() {
   const tm = local.get("macroTempo", 12);
   const dlg = h(`<dialog class="dlg wide"><form method="dialog"><div class="dlg-body">
@@ -731,9 +733,9 @@ async function fromText() {
   dlg.showModal(); ta.focus();
 }
 
-// ---------- запись ----------
-// ponytail: слушаем нажатия только в окне браузера. Потолок: Win, Alt+Tab, Ctrl+Alt+Del забирает Windows.
-// Апгрейд, если понадобится: запись через хук клавиатуры сервиса (winapi.py), он видит и эти клавиши.
+// запись
+// Запись макроса: слушаем нажатия только в окне браузера. Потолок: Win, Alt+Tab, Ctrl+Alt+Del забирает Windows
+// Апгрейд, если понадобится: запись через хук клавиатуры сервиса (winapi.py), он видит и эти клавиши
 function startRec() {
   if (!cur()) return;
   v.capture = null; v.insertAt = null;
@@ -792,14 +794,14 @@ function recHtml() {
     <div class="rec-panel on" role="status">
       <div class="row"><span class="rec-dot"></span><b>Запись</b><span class="annot num">${r.ev.length} ${fmt.plural(r.ev.length, "шаг", "шага", "шагов")} · ${fmt.ms(Math.round(dur))}</span></div>
       <div class="preview-line"><span class="annot">Наберёт</span><span class="typed">${esc(describe(r.ev)) || '<span class="muted">нажимай клавиши…</span>'}</span></div>
-      <p class="note">Паузы между нажатиями сохранятся как есть. Win, Alt+Tab и Ctrl+Alt+Del забирает Windows — их записать нельзя.${r.skipped ? ` Пропущено: ${r.skipped}.` : ""}</p>
+      <p class="note">Паузы между нажатиями сохранятся как есть. ${store.server.platform?.name === "macOS" ? "Системные сочетания вроде Cmd+Tab забирает macOS — в браузере их записать нельзя." : "Win, Alt+Tab и Ctrl+Alt+Del забирает Windows — их записать нельзя."}${r.skipped ? ` Пропущено: ${r.skipped}.` : ""}</p>
       <div class="row"><button class="btn primary" data-a="rec-stop">${icon("stop")}Стоп</button><button class="btn quiet" data-a="rec-cancel">Отменить запись</button></div>
       <p class="note">Останови мышкой: нажатия клавиш сейчас попадают в макрос.</p>
     </div>`;
 }
 function renderRec() { const ed = v && $("#mEd", v.root); if (ed) ed.innerHTML = recHtml(); }
 
-// ---------- удалить, назначить ----------
+// удалить, назначить
 async function deleteMacro() {
   const i = v.sel, m = cur(), keysOn = assigned(i);
   if (keysOn.length) {

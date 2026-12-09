@@ -1,4 +1,4 @@
-// Раздел «Клавиши»: карта, инспектор, рецепты. Правки — в черновик, запись — полосой снизу.
+// Раздел «Клавиши»: карта, инспектор, рецепты. Правки - в черновик, запись - полосой снизу
 import { $, $$, esc, on, fmt, keepFocus } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { store, local, same } from "../core/store.js";
@@ -6,7 +6,7 @@ import { post } from "../core/api.js";
 import { toast, setMsg } from "../core/feedback.js";
 import * as D from "../core/drafts.js";
 import { undoThis } from "../core/undo.js";
-import { createChart, remapView } from "../chart/real.js";
+import { createChart, remapView } from "../chart/keyboard-iso.js";
 import { mirror } from "../chart/mirror.js";
 import {
   CODE_HID, HID_LIMIT, isModifierHid, keys, keyByIndex, keyByHid, fullName, hidName, assignableHids,
@@ -82,7 +82,7 @@ export default {
     refresh();
     if (ctx.params.macro != null && v.sel) { v.tab = "macro"; renderInspector(); }
     renderPending();
-    // на карте горит то же, что на клавиатуре: её эффект, свои цвета или сигналы сервиса
+    // на карте горит то же, что на клавиатуре: ее эффект, свои цвета или сигналы сервиса
     const stopMirror = mirror(v.chart);
     return () => { stopMirror(); v.chart.destroy(); v = null; };
   },
@@ -90,14 +90,14 @@ export default {
   onDraft() { if (v) refresh(); },
   onServer() { if (v) refresh(); },
 
-  // Нажатие настоящей клавиши выбирает её на карте и утапливает клавишу на схеме.
+  // Нажатие настоящей клавиши выбирает ее на карте и утапливает клавишу на схеме
   onKey(e, phase) {
     if (!v) return;
     const isMod = /^(Control|Shift|Alt|Meta)/.test(e.code);
     if (phase === "down" && !isMod) v.modAlone = null;
     if (!isMod && (e.ctrlKey || e.metaKey)) return; // сочетания (Ctrl+S, Ctrl+K…) оставляем приложению
-    if (e.code === "Tab") return;                     // Tab всегда ведёт фокус, иначе со страницы не уйти
-    // Enter и пробел нажимают кнопку в фокусе (на карте — её саму); подсвечиваем их только когда фокус ни на чём
+    if (e.code === "Tab") return;                     // Tab всегда ведет фокус, иначе со страницы не уйти
+    // Enter и пробел нажимают кнопку в фокусе (на карте - ее саму); подсвечиваем их только когда фокус ни на чем
     const ae = document.activeElement;
     if ((e.code === "Enter" || e.code === "NumpadEnter" || e.code === "Space") && ae && ae !== document.body && ae.id !== "main") return;
     if (document.activeElement?.closest?.(".capture")) return;
@@ -124,7 +124,7 @@ function setLayer(layer) {
   refresh();
 }
 
-// Пришли из «Макросов» с «Назначить на клавишу»: первая выбранная клавиша получает макрос.
+// Пришли из «Макросов» с «Назначить на клавишу»: первая выбранная клавиша получает макрос
 function renderPending() {
   const lead = $("#keysLead", v.root), i = v.pendingMacro;
   const m = i != null ? store.server.profile.macros[i] : null;
@@ -174,7 +174,7 @@ function refresh() {
   renderInspector();
 }
 
-// ---------- инспектор ----------
+// инспектор
 function renderInspector() {
   const box = $("#insp", v.root); if (!box) return;
   keepFocus(box, () => renderInspectorNow(box));
@@ -244,8 +244,8 @@ function renderTab(body, k, a, tab) {
     };
     let lone = null; // модификатор, нажатый один: назначаем на отпускание, иначе Shift+Tab и Ctrl+Z переназначали бы клавишу
     capture.addEventListener("keydown", (e) => {
-      if (e.key === "Tab") return; // Tab и Shift+Tab — навигация
-      // Ctrl+S и Ctrl+Z при захвате одной клавиши — общие команды, а не назначение (в «Сочетании» это законный выбор)
+      if (e.key === "Tab") return; // Tab и Shift+Tab - навигация
+      // Ctrl+S и Ctrl+Z при захвате одной клавиши - общие команды, а не назначение (в «Сочетании» это законный выбор)
       if (!combo && (e.ctrlKey || e.metaKey)) { lone = null; return; }
       e.preventDefault(); e.stopPropagation();
       const hid = CODE_HID[e.code];

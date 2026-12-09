@@ -1,10 +1,10 @@
-// Раздел «Подсветка»: встроенные эффекты (сразу на клавиатуру), свои цвета (холст), живая подсветка сервиса.
+// Раздел «Подсветка»: встроенные эффекты (сразу на клавиатуру), свои цвета (холст), живая подсветка сервиса
 import { $, $$, esc, on, hex, rgb, reduceMotion, keepFocus, fresh } from "../core/dom.js";
 import { icon, moonPhase } from "../core/icons.js";
 import { store, local, on as onTopic, blockReason } from "../core/store.js";
 import { get, post } from "../core/api.js";
 import { toast, act, promptDialog } from "../core/feedback.js";
-import { createChart } from "../chart/real.js";
+import { createChart } from "../chart/keyboard-iso.js";
 import { mirror } from "../chart/mirror.js";
 import { liveEffectColor, geometry, mountMini, REACTIVE } from "../chart/effects.js";
 import { keys, effectName, keyByHid, fullName } from "../core/keydata.js";
@@ -48,6 +48,7 @@ export default {
             <button role="tab" data-tab="effects">Эффекты</button><button role="tab" data-tab="paint">Свои цвета</button><button role="tab" data-tab="live">Живая</button>
           </div>
         </div>
+        <p class="note" id="lightingSource" role="status" hidden></p>
         <div class="l-layout">
           <div class="stack">
             <section class="panel plate"><div id="chartHost"></div><div class="plate-foot" id="plateFoot"></div></section>
@@ -61,7 +62,7 @@ export default {
     const off = onTopic("status", (st) => { if (v?.tab === "live") renderLiveState(st); });
     return () => { flushFx(); stopAnim(); off(); v.cleanups.forEach((f) => f()); v.chart?.destroy(); v = null; };
   },
-  onServer() { if (v) { v.fx = fxFromProfile(); if (v.tab !== "paint") setTab(v.tab, true); } },
+  onServer() { if (v) { v.fx = fxFromProfile(); if (v.tab !== "paint") setTab(v.tab, true); else renderLightingSource(); } },
 };
 
 function fxFromProfile() {
@@ -88,10 +89,24 @@ function setTab(tab, force) {
     live: "Подсветку рисует сервис, пока он запущен: Ambilight, тепловая карта, нагрузка. Закроешь сервис — вернётся эффект клавиатуры.",
   }[tab];
   $("#lightLead", v.root).textContent = lead;
+  renderLightingSource();
   ({ effects: renderEffects, paint: renderPaint, live: renderLive })[tab]();
 }
 
-// ================= Эффекты =================
+function renderLightingSource() {
+  if (!v) return;
+  const source = SOURCES.find((s) => s.id === store.server.profile.smart.software);
+  const note = $("#lightingSource", v.root);
+  note.hidden = v.tab === "live" || !source?.id;
+  note.textContent = source?.id ? `На клавиатуре включен программный фон «${source.title}». Применение эффекта или сохранение своих цветов выключит его. Временный показ цветов действует 5 секунд.` : "";
+}
+
+function hardwareLightingApplied() {
+  store.server.profile.smart.software = null;
+  renderLightingSource();
+}
+
+// Эффекты
 function renderEffects() {
   const effects = store.server.effects;
   v.chart.update({ annot: REACTIVE[v.fx.mode] ? "нажимай клавиши — превью ответит" : "превью приближённое", annotRight: effectName(v.fx.mode).toLowerCase() });
@@ -183,18 +198,19 @@ function flushFx() {
   act(null, v && $("#fxMsg", v.root), async () => {
     await post("/api/lighting/effect", b);
     Object.assign(store.server.profile.lighting, b, { kind: "effect" });
+    hardwareLightingApplied();
     markActive();
-    return { message: `На клавиатуре: ${effectName(b.mode)}` };
+    return { message: `На клавиатуре: ${effectName(b.mode)}. Программный фон выключен` };
   }).then((r) => { if (!r) revertFx(); });
 }
-// Не применилось: панель, галерея и подпись возвращаются к тому, что реально стоит в клавиатуре.
+// Не применилось: панель, галерея и подпись возвращаются к тому, что реально стоит в клавиатуре
 function revertFx(why) {
   if (!v) return;
   const msg = $("#fxMsg", v.root)?.textContent;
   v.fx = fxFromProfile(); renderFxSide(); markActive();
   v.chart.update({ annotRight: effectName(v.fx.mode).toLowerCase() });
   const el = $("#fxMsg", v.root);
-  if (el) setMsgSafe(el, why || msg || "Не применилось", "err"); // сообщение ставим после перерисовки, иначе оно пропадёт
+  if (el) setMsgSafe(el, why || msg || "Не применилось", "err"); // сообщение ставим после перерисовки, иначе оно пропадет
 }
 const setMsgSafe = (el, text, kind) => { el.textContent = text; el.className = `msg ${kind}`; };
 
@@ -212,7 +228,7 @@ async function rename(mode) {
   } catch (e) { toast(e.message, { kind: "err" }); }
 }
 
-// ---------- анимация превью на большой карте ----------
+// анимация превью на большой карте
 let animRaf = 0;
 function startAnim(modeFn, paramsFn) {
   stopAnim();
@@ -233,7 +249,7 @@ function startAnim(modeFn, paramsFn) {
 }
 function stopAnim() { cancelAnimationFrame(animRaf); animRaf = 0; }
 
-// ================= Свои цвета =================
+// Свои цвета
 function renderPaint() {
   refreshPaintChart();
   v.chart.update({ annot: "холст · свои цвета", annotRight: `${Object.keys(v.paint).length} из ${keys().length} клавиш` });
@@ -259,7 +275,7 @@ function refreshPaintChart() {
   const fills = new Map(Object.entries(v.paint).map(([k, c]) => [+k, c]));
   v.chart.update({ fills, fillAlpha: .9, annotRight: `${fills.size} из ${keys().length} клавиш` });
 }
-// откат из уведомления: страница может быть уже закрыта — тогда пишем рисунок прямо в хранилище
+// откат из уведомления: страница может быть уже закрыта - тогда пишем рисунок прямо в хранилище
 function restorePaint(prev) {
   if (!v) { local.set("paint", prev); return; }
   v.paint = prev; savePaintLocal(); renderPaintSide();
@@ -321,6 +337,7 @@ function renderPaintSideNow() {
     const block = blockReason(); if (block) throw new Error(`${block[0]}. ${block[1]}.`);
     const r = await post("/api/lighting/user", { colors: v.paint, brightness: v.userBright });
     Object.assign(store.server.profile.lighting, { kind: "user", user_colors: { ...v.paint }, user_brightness: v.userBright });
+    hardwareLightingApplied();
     return r;
   }));
 }
@@ -329,7 +346,7 @@ function applyTemplate(id) {
   const prev = { ...v.paint }, P = {};
   const set = (k, c) => { if (k) P[k.light_index] = c; };
   if (id === "fingers") {
-    // зоны слепой печати: мизинцы, безымянные, средние, указательные; большие пальцы — пробел
+    // зоны слепой печати: мизинцы, безымянные, средние, указательные; большие пальцы - пробел
     const zone = [[255, 90, 70], [255, 170, 80], [120, 220, 140], [96, 160, 255], [96, 160, 255], [120, 220, 140], [255, 170, 80], [255, 90, 70]];
     const cols = { "`": 0, "1": 0, Q: 0, A: 0, Z: 0, Tab: 0, Caps: 0, Shift: 0, "2": 1, W: 1, S: 1, X: 1, "3": 2, E: 2, D: 2, C: 2,
       "4": 3, "5": 3, R: 3, T: 3, F: 3, G: 3, V: 3, B: 3, "6": 4, "7": 4, Y: 4, U: 4, H: 4, J: 4, N: 4, M: 4,
@@ -353,7 +370,7 @@ function applyTemplate(id) {
   toast(`Шаблон «${TEMPLATES.find((t) => t.id === id).title}» на холсте`, { sub: "Проверь и сохрани в клавиатуру", undo: () => restorePaint(prev) });
 }
 
-// ================= Живая =================
+// Живая
 function renderLive() {
   const sm = store.server.profile.smart;
   fresh($("#plateFoot", v.root)).innerHTML = `<span class="note" id="liveNote"></span>`;
@@ -395,8 +412,8 @@ async function setSmart(patch, btn) {
 }
 
 let statsTimer = 0;
-// «Живая»: на карте зеркало — настоящий кадр сервиса (или эффект клавиатуры, когда источник выключен).
-// Здесь — только подписи и пояснения к выбранному источнику.
+// «Живая»: на карте зеркало - настоящий кадр сервиса (или эффект клавиатуры, когда источник выключен)
+// Здесь - только подписи и пояснения к выбранному источнику
 function livePreview() {
   stopAnim(); clearInterval(statsTimer);
   if (!v.stopMirror) { v.stopMirror = mirror(v.chart, { alpha: .8 }); v.cleanups.push(() => { v.stopMirror?.(); v.stopMirror = null; }); }

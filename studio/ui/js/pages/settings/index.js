@@ -1,16 +1,16 @@
-// Раздел «Настройки»: клавиатура, профили, устройство, программа, сброс к заводскому.
-import { $, $$, esc, on, fmt, keepFocus } from "../core/dom.js";
-import { icon } from "../core/icons.js";
-import { store, local, same, on as subscribe } from "../core/store.js";
-import { get, post, withToken, humanError } from "../core/api.js";
-import { toast, act, setMsg, confirmDialog, promptDialog } from "../core/feedback.js";
-import { effectName } from "../core/keydata.js";
-import * as D from "../core/drafts.js";
-import * as VZ from "./settings-viz.js";
-import { mountMini } from "../chart/effects.js";
+// Раздел «Настройки»: клавиатура, профили, устройство, программа, сброс к заводскому
+import { $, $$, esc, on, fmt, keepFocus } from "../../core/dom.js";
+import { icon } from "../../core/icons.js";
+import { store, local, same, on as subscribe } from "../../core/store.js";
+import { get, post, withToken, humanError } from "../../core/api.js";
+import { toast, act, setMsg, confirmDialog, promptDialog } from "../../core/feedback.js";
+import { effectName } from "../../core/keydata.js";
+import * as D from "../../core/drafts.js";
+import * as VZ from "./visuals.js";
+import { mountMini } from "../../chart/effects.js";
 
 // Профиль и сброс переписывают раскладку и макросы целиком. Черновик собран на прежнем состоянии:
-// записанный потом, он молча откатил бы их, поэтому отменяем его вместе с подтверждением.
+// записанный потом, он молча откатил бы их, поэтому отменяем его вместе с подтверждением
 function draftLines() {
   const out = [];
   if (store.drafts.keymap) out.push(`незаписанный черновик раскладки (${D.keymapChanges().length}) будет отменён`);
@@ -107,13 +107,13 @@ export default {
 
   onServer() {
     if (!v) return;
-    // Несохранённые правки в форме клавиатуры не затираем: перечитываем, только если формы не трогали.
+    // Несохраненные правки в форме клавиатуры не затираем: перечитываем, только если формы не трогали
     if (same(v.vals, v.base)) v.vals = savedVals();
     keepFocus($("#setGrid", v.root), () => { renderKb(); renderProfiles(); renderDevice(); renderApp(); syncJobUi(); });
   },
 };
 
-// ---------- общее ----------
+// общее
 const connected = () => (store.status ? !!store.status.connected : !!store.server.connected);
 const running = () => v.job?.status === "running";
 function savedVals() { return { ...ZERO, ...(store.server.profile.settings || {}) }; }
@@ -124,8 +124,8 @@ function offReason() {
 }
 const disAttr = (why) => (why ? `aria-disabled="true" data-tip="${esc(why)}"` : "");
 
-// ---------- клавиатура ----------
-// Четыре прибора: каждый показывает, что сделает настройка. Правки копятся в форме, в клавиатуру — кнопкой.
+// клавиатура
+// Четыре прибора: каждый показывает, что сделает настройка. Правки копятся в форме, в клавиатуру - кнопкой
 function renderKb() {
   const s = v.vals, why = offReason();
   v.base = savedVals();
@@ -168,7 +168,6 @@ async function writeKb(b) {
   $(".kb-foot", v.root).textContent = `${KB_NOTE} ${KB_SCALES}`;
 }
 
-// ---------- профили ----------
 const profs = () => store.server.profiles || [];
 
 function renderProfiles() {
@@ -300,7 +299,7 @@ function highlight(name) {
   return row;
 }
 
-// Из палитры: «Применить профиль …» → показать его и сразу спросить подтверждение.
+// Из палитры: «Применить профиль …» → показать его и сразу спросить подтверждение
 function focusProfile(name) {
   history.replaceState(null, "", "#/settings");   // перезагрузка страницы не должна снова открывать подтверждение
   const row = highlight(name);
@@ -309,7 +308,7 @@ function focusProfile(name) {
   if (b) setTimeout(() => v && row.isConnected && applyProfile(name, b, $(".msg", row)), 350);
 }
 
-// ---------- задачи: применение профиля и сброс ----------
+// задачи: применение профиля и сброс
 function jobHost(job) {
   if (!job?.name) return null;
   if (/^Сброс/.test(job.name)) return $("#resetJob", v.root);
@@ -338,6 +337,8 @@ function syncJobUi() {
 
 function onStatus(st) {
   if (!v) return;
+  const permissions = $("#macPermissions", v.root);
+  if (permissions) permissions.textContent = permissionText(st.permissions);
   const prev = v.job, job = st.job || {};
   if (v.waitSince && job.status !== "running" && (job.started || 0) < v.waitSince - 2) return; // устаревший ответ опроса
   v.job = job;
@@ -395,7 +396,7 @@ async function factory(b) {
   syncJobUi();
 }
 
-// ---------- устройство ----------
+// устройство
 function renderDevice() {
   const d = store.server.device || {}, isOn = connected();
   const conn = !isOn ? "не подключена" : d.connection === "2.4g" || store.status?.wireless ? "через ресивер 2.4G" : "по кабелю (USB)";
@@ -422,14 +423,14 @@ async function syncTime(b) {
   await act(b, msg, () => post("/api/screen/time", {}), { busy: "Ставлю время…", ok: "Время обновлено" });
 }
 
-// ---------- программа ----------
+// программа
 function renderApp() {
   const motion = local.get("motion", "");
   $("#cApp", v.root).innerHTML = `
     <div class="panel-body">
       <h2 id="hApp">Программа</h2>
       <div class="set-row">
-        <span class="t" id="t-auto">Запускать вместе с Windows</span><span class="d" id="d-auto">Сервис стартует в трее без окна браузера</span>
+        <span class="t" id="t-auto">Запускать вместе с ${esc(store.server.platform?.name || "Windows")}</span><span class="d" id="d-auto">Сервис стартует ${store.server.platform?.name === "macOS" ? "в строке меню после входа" : "в трее"} без окна браузера</span>
         <label class="toggle"><input type="checkbox" id="autostart" aria-labelledby="t-auto" aria-describedby="d-auto" ${store.server.autostart ? "checked" : ""}><i></i></label>
       </div>
       <div class="set-row">
@@ -438,7 +439,7 @@ function renderApp() {
       </div>
       <div class="set-row stacked">
         <span class="t" id="t-motion">Движение интерфейса</span>
-        <span class="d">«По системе» следует настройке Windows «Эффекты анимации».</span>
+        <span class="d">«По системе» следует настройке уменьшения движения в операционной системе.</span>
         <div class="seg" role="group" aria-labelledby="t-motion">${MOTION.map((m) => `<button data-motion="${m.id}" aria-pressed="${motion === m.id}">${m.label}</button>`).join("")}</div>
       </div>
       <div class="set-row">
@@ -450,6 +451,10 @@ function renderApp() {
         <button class="btn danger small" id="quitBtn">Выключить…</button>
       </div>
       <span class="msg" id="appMsg" aria-live="polite"></span>
+      ${store.server.platform?.name === "macOS" ? `<div class="set-row stacked">
+        <span class="t">Разрешения macOS</span><span class="d">Настройки системы → Конфиденциальность и безопасность. «Универсальный доступ» нужен для сочетаний, макросов и подсчёта нажатий; «Запись экрана» — для Ambilight. Настройка клавиатуры по USB работает без них. При запуске из исходников разрешение выдаётся Python или терминалу.</span>
+        <span class="d" id="macPermissions">${permissionText(store.status?.permissions || store.server.permissions)}</span>
+      </div>` : ""}
       <div class="divider"></div>
       <h3>Обновления</h3>
       <div class="set-row">
@@ -465,10 +470,14 @@ function renderApp() {
       <dl class="device about">
         <dt>Программа</dt><dd>Lunacy Studio ${esc(store.server.version || "")} — неофициальная программа, не связана с производителем клавиатуры. Локальный сервис, адрес 127.0.0.1:47800</dd>
         <dt>Исходники</dt><dd><a href="https://github.com/ninezeroshine/lunacy-studio" target="_blank" rel="noopener">github.com/ninezeroshine/lunacy-studio</a> · лицензия MIT</dd>
-        <dt>Данные</dt><dd>%APPDATA%\\LunacyStudio — настройка, профили, «Мои видео», миниатюры слотов, журнал studio.log. Обновление и удаление программы их не трогают. Удаление снимает только автозапуск и подключение к Claude Code</dd>
+        <dt>Данные</dt><dd>${esc(store.server.platform?.data_dir || "%APPDATA%\\LunacyStudio")} — настройка, профили, «Мои видео», миниатюры слотов, журнал studio.log. Обновление их не трогает. ${store.server.platform?.name === "macOS" ? "Перед удалением приложения выключи автозапуск и подключение к Claude Code в настройках." : "Удаление снимает только автозапуск и подключение к Claude Code."}</dd>
         <dt>Прошивка</dt><dd>${store.server.device?.firmware ? esc(store.server.device.firmware) : `<span class="muted">появится при подключении</span>`}</dd>
       </dl>
     </div>`;
+}
+
+function permissionText(p) {
+  return `Универсальный доступ: ${p?.accessibility ? "разрешён" : "нужен для сочетаний"}. Запись экрана: ${p?.screen_capture ? "разрешена" : "нужна для Ambilight"}.`;
 }
 
 function updText(u) {
@@ -518,8 +527,8 @@ async function setAutostart(el) {
     if (!v) return;
     store.server.autostart = !!r.autostart;
     el.checked = !!r.autostart;
-    if (r.autostart === want) setMsg(msg, want ? "Lunacy Studio запустится вместе с Windows" : "Автозапуск выключен", "ok");
-    else setMsg(msg, "Windows не приняла изменение автозапуска. Проверь, не блокирует ли его антивирус, и попробуй ещё раз.", "err");
+    if (r.autostart === want) setMsg(msg, want ? `Lunacy Studio запустится вместе с ${store.server.platform?.name || "Windows"}` : "Автозапуск выключен", "ok");
+    else setMsg(msg, "Не удалось изменить автозапуск. Проверь доступ к настройкам пользователя и попробуй ещё раз.", "err");
   } catch (e) {
     if (!v) return;
     el.checked = !want;
