@@ -1,7 +1,7 @@
-// План кадров редактора экрана (ui/js/pages/screen-edit.js): бюджет 69 кадров, задержки 20–510 мс с шагом 2,
-// «туда-обратно», режимы «плавный фрагмент», «весь отрезок», «как в файле». Без браузера.
-// node tests/t14_screen_plan.mjs
-import * as ED from "../studio/ui/js/pages/screen-edit.js";
+// План кадров редактора экрана (ui/js/pages/screen/editor.js): бюджет 69 кадров, задержки 20-510 мс с шагом 2,
+// «туда-обратно», режимы «плавный фрагмент», «весь отрезок», «как в файле». Без браузера
+// Запуск: node tests/test_screen_plan.mjs
+import * as ED from "../studio/ui/js/pages/screen/editor.js";
 
 let ok = 0, fail = 0;
 const check = (name, cond, info = "") => { cond ? ok++ : fail++; console.log(`${cond ? "OK  " : "FAIL"} ${name}${info ? ` — ${info}` : ""}`); };

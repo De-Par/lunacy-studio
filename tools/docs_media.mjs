@@ -1,8 +1,8 @@
-// Снимки и анимация для README: настоящий интерфейс на заглушке клавиатуры (tests/stub_studio.py), окно Edge без экрана.
+// Снимки и анимация для README: настоящий интерфейс на заглушке клавиатуры (tests/stub_server.py), окно Edge без экрана
 // В клавиатуру и в данные пользователя ничего не пишет, но заглушка должна быть запущена отдельно:
-//   python -I tests/stub_studio.py --port 47801
-//   node tools/docs_media.mjs http://127.0.0.1:47801
-// Результат: docs/images/*.jpg, banner.png, demo.webp. Нужны Edge и ffmpeg.
+//   Запуск: python -I tests/stub_server.py --port 47801
+//   Запуск: node tools/docs_media.mjs http://127.0.0.1:47801
+// Результат: docs/images/*.jpg, banner.png, demo.webp. Нужны Edge и ffmpeg
 import { spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -58,7 +58,7 @@ await cdp("Page.enable"); await cdp("Runtime.enable");
 await size(1600, 1000);
 await go(`${BASE}/#/overview`);
 
-// ---------- данные для витрины: только в заглушке ----------
+// данные для витрины: только в заглушке
 await run(`(async () => {
   const P = (u, b) => fetch(u, { method: "POST", headers: { "X-Studio-Token": window.STUDIO_TOKEN, "Content-Type": "application/json" }, body: JSON.stringify(b) }).then((r) => r.json());
   const text = await P("/api/macros/from_text", { text: "С уважением, Иван" });
@@ -78,7 +78,7 @@ await run(`(async () => {
 })()`).catch(() => {});
 await sleep(6000);
 
-// ---------- «Мои видео»: три узора через настоящий редактор ----------
+// «Мои видео»: три узора через настоящий редактор
 await page("screen");
 await run(`document.querySelector('[data-stab="patterns"]').click(); 1`);
 await sleep(500);
@@ -90,7 +90,7 @@ for (const pat of patterns.slice(0, 4)) {
   await sleep(4000);
 }
 
-// ---------- снимки ----------
+// снимки
 await page("overview", 9000);
 await shot("overview.jpg");
 await page("keys");
@@ -110,7 +110,7 @@ await run(`document.querySelector('[data-pat="${patterns[1]}"]').click(); docume
 await sleep(3000);
 await shot("screen.jpg");
 
-// ---------- анимация для начала README ----------
+// анимация для начала README
 const frames = mkdtempSync(join(tmpdir(), "studio-frames-"));
 await size(1280, 800);
 await run(`location.hash = "#/overview"; window.scrollTo(0, 0); 1`);
@@ -153,7 +153,7 @@ const ff = spawnSync("ffmpeg", ["-hide_banner", "-loglevel", "error", "-y", "-f"
 if (ff.status) throw new Error("ffmpeg не собрал анимацию");
 console.log("анимация demo.webp, кадров", n);
 
-// ---------- обложка: своя страница со снимком Обзора ----------
+// обложка: своя страница со снимком Обзора
 await size(1280, 640);
 await go(pathToFileURL(resolve("tools/docs_banner.html")).href);
 await sleep(800);

@@ -1,9 +1,12 @@
 """Заглушка клавиатуры для сквозных проверок Studio без железа: тот интерфейс lunacy.Keyboard, которым пользуется
 studio/, в устройство ничего не уходит. Блоки экрана (04 72, 04 38) идут с задержкой, чтобы были видны прогресс
-и блокировка остальных операций. FakeKeyboard.fail_at = N — с N-го блока экрана клавиатура «молчит» (обрыв кабеля)."""
-import contextlib, hashlib, time
+и блокировка остальных операций. FakeKeyboard.fail_at = N - с N-го блока экрана клавиатура «молчит» (обрыв кабеля)"""
 
-ACK = bytes([0x00, 0x01, 0x5A, 0x02]) + bytes(61)      # ответ блока экрана, как у настоящей клавиатуры
+import contextlib
+import hashlib
+import time
+
+ACK = bytes([0x00, 0x01, 0x5A, 0x02]) + bytes(61)  # ответ блока экрана, как у настоящей клавиатуры
 
 
 class FakeImg:
@@ -26,8 +29,8 @@ class FakeKeyboard:
     block_delay = 0.002
     fail_at = None
     wireless_next = False
-    calls = []                       # общий журнал всех экземпляров: (команда, аргументы)
-    last = None                      # последний открытый экземпляр
+    calls = []  # общий журнал всех экземпляров: (команда, аргументы)
+    last = None  # последний открытый экземпляр
 
     def __init__(self, *a, **kw):
         self.wireless = FakeKeyboard.wireless_next
@@ -45,8 +48,15 @@ class FakeKeyboard:
         return True
 
     def info(self):
-        return {"model": "Lunacy In Space", "manufacturer": "заглушка", "product": "fake", "firmware": "1.12",
-                "vid": "05AC", "pid": "024F", "connection": "2.4g" if self.wireless else "usb"}
+        return {
+            "model": "Lunacy In Space",
+            "manufacturer": "заглушка",
+            "product": "fake",
+            "firmware": "1.12",
+            "vid": "05AC",
+            "pid": "024F",
+            "connection": "2.4g" if self.wireless else "usb",
+        }
 
     def close(self):
         pass
@@ -62,7 +72,7 @@ class FakeKeyboard:
 
     def header(self, op, n=0, extra=None, read=True):
         self._log("header", op, n, extra)
-        self._img.n = 0                  # fail_at считается от начала каждой передачи
+        self._img.n = 0  # fail_at считается от начала каждой передачи
         return bytes([0x04, op, 0, 1]) + bytes(60)
 
     @contextlib.contextmanager
@@ -74,7 +84,7 @@ class FakeKeyboard:
             self._log("end")
 
     def live(self, colors, n_blocks=8):
-        pass                         # кадры живой подсветки идут 10 раз в секунду, в журнал не пишем
+        pass  # кадры живой подсветки идут 10 раз в секунду, в журнал не пишем
 
     def upload(self, slot, frames, delays, count_minus_one=False, progress=None):
         self._log("upload", slot, len(frames))
@@ -94,9 +104,20 @@ def _write(name):
     def fn(self, *a, **kw):
         self.wrote = True
         self._log(name, *a)
+
     return fn
 
 
-for _n in ("light_mode", "user_light_mode", "write_user_light", "settings", "write_keymap", "write_macros",
-           "select_slot", "screen_prepare", "set_time", "show_numbers"):
+for _n in (
+    "light_mode",
+    "user_light_mode",
+    "write_user_light",
+    "settings",
+    "write_keymap",
+    "write_macros",
+    "select_slot",
+    "screen_prepare",
+    "set_time",
+    "show_numbers",
+):
     setattr(FakeKeyboard, _n, _write(_n))

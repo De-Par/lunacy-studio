@@ -1,0 +1,227 @@
+"""Проверяет платформенные реализации HID, обновлений, автозапуска и ввода
+
+Все обращения к устройству и записи ввода заменены заглушками
+Запуск: python -I tests/test_platform_backends.py
+"""
+
+import io
+import json
+import os
+import pathlib
+import plistlib
+import sys
+import tempfile
+import types
+import unittest
+from unittest.mock import patch
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
+os.environ["LUNACY_NO_UPDATE"] = "1"
+
+from lunacy.transport import macos as mac_transport
+from lunacy import images
+from studio import autostart, paths, updater
+
+
+class PlatformTests(unittest.TestCase):
+    def test_data_directory(self):
+        with patch.dict(os.environ, {"LUNACY_DATA_DIR": "/tmp/lunacy-isolated"}):
+            self.assertEqual(paths.data_dir(), os.path.abspath("/tmp/lunacy-isolated"))
+        with patch.dict(os.environ, {}, clear=True), patch.object(paths, "IS_MACOS", True):
+            self.assertEqual(
+                paths.data_dir(), os.path.expanduser("~/Library/Application Support/LunacyStudio")
+            )
+
+    def test_hid_selection_uses_usage_page_and_interface(self):
+        devices = [
+            {"path": b"keyboard", "usage_page": 1, "interface_number": 3},
+            {"path": b"screen", "usage_page": 0xFF68, "interface_number": 2},
+            {"path": b"commands", "usage_page": 0xFF13, "interface_number": -1},
+        ]
+        fake = types.SimpleNamespace(enumerate=lambda vid, pid: devices)
+        with patch.dict(sys.modules, {"hid": fake}):
+            self.assertEqual(
+                mac_transport.find("vid_05ac&pid_024f&mi_03").info["path"], b"commands"
+            )
+            self.assertEqual(mac_transport.find("vid_05ac&pid_024f&mi_02").info["path"], b"screen")
+            devices[2]["interface_number"] = 1
+            self.assertIsNone(mac_transport.find("vid_05ac&pid_024f&mi_03"))
+
+    def test_hid_reports_preserve_feature_id_and_normalize_input(self):
+        class FakeHid:
+            def open_path(self, path):
+                pass
+
+            def close(self):
+                pass
+
+            def send_feature_report(self, data):
+                return len(data)
+
+            def get_feature_report(self, report_id, size):
+                return b"\0" + b"\x04\x18\0\1" + bytes(60)
+
+            def read(self, size, timeout):
+                return b"\x01\x5a\x02" + bytes(61)
+
+            def write(self, data):
+                return len(data)
+
+        fake = types.SimpleNamespace(device=FakeHid)
+        with patch.dict(sys.modules, {"hid": fake}):
+            with mac_transport.HidDevice(
+                mac_transport.DevicePath({"path": b"vendor"}, "pid_024f")
+            ) as device:
+                feature = device.get_feature(65)
+                self.assertEqual(len(feature), 65)
+                self.assertEqual(feature[1:5], b"\x04\x18\0\1")
+                self.assertEqual(device.read(65)[:4], b"\0\x01\x5a\x02")
+                self.assertTrue(device.set_feature(bytes(65)))
+                self.assertEqual(device.write(bytes(4097)), 4097)
+
+    def test_update_assets(self):
+        self.assertEqual(
+            updater.asset_name("2.0.0", "win32", "AMD64"), "LunacyStudio-Setup-2.0.0.exe"
+        )
+        self.assertEqual(
+            updater.asset_name("2.0.0", "darwin", "arm64"), "LunacyStudio-2.0.0-macOS-arm64.zip"
+        )
+        self.assertEqual(
+            updater.asset_name("2.0.0", "darwin", "x86_64"), "LunacyStudio-2.0.0-macOS-x86_64.zip"
+        )
+        self.assertIsNone(updater.asset_name("2.0.0", "darwin", "unknown"))
+
+    def test_updater_does_not_offer_another_platform(self):
+        store = types.SimpleNamespace(get=lambda key: {"auto": False})
+        name = updater.asset_name("99.0.0")
+        other = (
+            "LunacyStudio-Setup-99.0.0.exe"
+            if sys.platform == "darwin"
+            else "LunacyStudio-99.0.0-macOS-arm64.zip"
+        )
+        release = {"tag_name": "v99.0.0", "assets": [{"name": other}, {"name": "SHA256SUMS.txt"}]}
+        instance = updater.Updater(store, lambda: None)
+        with patch.object(updater, "_get", lambda *a: io.BytesIO(json.dumps(release).encode())):
+            self.assertFalse(instance.check()["available"])
+        release["assets"].append(
+            {"name": name, "browser_download_url": "https://example.test/asset"}
+        )
+        with patch.object(updater, "_get", lambda *a: io.BytesIO(json.dumps(release).encode())):
+            self.assertTrue(instance.check()["available"])
+            self.assertEqual(instance.state["download_url"], "https://example.test/asset")
+
+    def test_launchagent_roundtrip_and_migration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            agent = pathlib.Path(tmp) / "LaunchAgents/test.plist"
+            args = [sys.executable, "--no-browser"]
+            with (
+                patch.object(autostart, "IS_MACOS", True),
+                patch.object(autostart, "AGENT", agent),
+                patch.object(autostart, "command", lambda: args),
+            ):
+                self.assertFalse(autostart.enabled())
+                autostart.set_enabled(True)
+                self.assertTrue(autostart.enabled())
+                self.assertEqual(plistlib.loads(agent.read_bytes())["ProgramArguments"], args)
+                stale = {
+                    "ProgramArguments": [str(pathlib.Path(tmp) / "missing-app"), "--no-browser"]
+                }
+                agent.write_bytes(plistlib.dumps(stale))
+                autostart.migrate()
+                self.assertTrue(autostart.enabled())
+                autostart.set_enabled(False)
+                self.assertFalse(agent.exists())
+
+    def test_shared_pixel_conversion(self):
+        self.assertEqual(images.rgb565(bytes([0, 0, 255, 255]) * (240 * 135))[:2], b"\0\xf8")
+        self.assertEqual(images.bgra_from_rgb565(b"\0\xf8", 1, 1), b"\0\0\xff\xff")
+        self.assertTrue(images.png(images.test_pattern()).startswith(b"\x89PNG\r\n\x1a\n"))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS native backends")
+    def test_macos_images_animation_and_transparency(self):
+        from PIL import Image
+
+        with tempfile.TemporaryDirectory() as tmp:
+            path = pathlib.Path(tmp) / "animated.gif"
+            Image.new("RGB", (40, 40), "red").save(
+                path,
+                save_all=True,
+                append_images=[Image.new("RGB", (40, 40), "blue")],
+                duration=[40, 80],
+                loop=0,
+            )
+            frames = images.load(path, "contain", max_frames=1)
+            self.assertEqual((len(frames), frames.total, frames[0][1]), (1, 2, 40))
+            self.assertEqual(frames[0][0][:4], b"\0\0\0\xff")
+            self.assertEqual(len(frames[0][0]), 240 * 135 * 4)
+            transparent = pathlib.Path(tmp) / "transparent.png"
+            Image.new("RGBA", (10, 10), (255, 0, 0, 0)).save(transparent)
+            self.assertEqual(images.load(transparent)[0][0][:4], b"\0\0\0\xff")
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS native backends")
+    def test_mac_key_mapping_and_injected_events(self):
+        from studio.platforms.macos import api as mac_api
+
+        self.assertEqual(mac_api.MAC_TO_VK[mac_api.HID_TO_MAC[0x04]], 0x41)
+        self.assertEqual(mac_api.HID_TO_MAC[0x58], 76)
+        self.assertEqual(mac_api.VK_TO_MAC[0x0D], 36)
+        watcher = mac_api.KeyWatcher(start=False)
+        watcher.counting = True
+        watcher.handle(0x41, True, injected=True)
+        self.assertEqual(watcher.today, 0)
+        watcher.handle(0x41, True)
+        watcher.handle(0x41, True)  # Автоповтор не увеличивает скорость печати
+        self.assertEqual(watcher.today, 1)
+        self.assertEqual(watcher.take_counts(), {0x41: 2})
+        watcher.handle(0x41, False)
+        with patch.object(mac_api, "key_pressed", lambda vk: vk in watcher.held):
+            watcher.handle(0x5B, True)
+            self.assertEqual(
+                watcher.mods(), {"win"}
+            )  # Cmd хранится под общим идентификатором модификатора
+            watcher.on_combo = lambda vk, mods: vk == 0x4D and mods == {"win"}
+            self.assertTrue(watcher.handle(0x4D, True))
+            self.assertTrue(watcher.handle(0x4D, False))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS native backends")
+    def test_mac_macro_flags_and_permission_denial(self):
+        from studio.platforms.macos import api as mac_api
+        from studio import combos
+
+        posted = []
+
+        def keyboard(source, code, down):
+            return {"code": code, "down": down, "flags": 0}
+
+        def flags(event, value):
+            event["flags"] = value
+
+        with (
+            patch.object(mac_api, "accessibility_allowed", lambda: True),
+            patch.object(mac_api, "_post", posted.append),
+            patch.object(mac_api, "_sent_modifiers", set()),
+            patch.object(mac_api.Q, "CGEventCreateKeyboardEvent", keyboard),
+            patch.object(mac_api.Q, "CGEventGetFlags", lambda event: event["flags"]),
+            patch.object(mac_api.Q, "CGEventSetFlags", flags),
+        ):
+            for step in (
+                ("down", 0xE3),
+                ("down", 0x06),
+                ("up", 0x06),
+                ("up", 0xE3),
+                ("down", 0x58),
+                ("up", 0x58),
+            ):
+                mac_api.send(combos.to_inputs(step))
+        command = mac_api.MOD_FLAGS["win"]
+        self.assertEqual([e["flags"] for e in posted[:4]], [command, command, command, 0])
+        self.assertEqual([e["code"] for e in posted[-2:]], [76, 76])
+        with patch.object(mac_api, "accessibility_allowed", lambda: False):
+            with self.assertRaises(RuntimeError):
+                mac_api.send(combos.to_inputs(("down", 0x04)))
+        with patch.object(mac_api.Q, "CGPreflightScreenCaptureAccess", lambda: False):
+            self.assertEqual(mac_api.screen_grid(2, 1), [[(0, 0, 0), (0, 0, 0)]])
+
+
+if __name__ == "__main__":
+    unittest.main()
