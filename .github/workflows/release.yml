@@ -13,6 +13,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
       LUNACY_NO_UPDATE: "1"
@@ -35,6 +36,7 @@ jobs:
           if ($tag -ne $code) { Write-Error "тег $tag, а в studio/version.py $code"; exit 1 }
 
       - name: Тесты
+        timeout-minutes: 10
         shell: pwsh
         run: python packaging/run_tests.py
 
@@ -62,6 +64,7 @@ jobs:
           retention-days: 3
 
   build-macos:
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -88,6 +91,7 @@ jobs:
       - name: Зависимости macOS
         run: python -m pip install -r packaging/requirements_macos.txt
       - name: Тесты
+        timeout-minutes: 10
         run: python packaging/run_tests.py
       - name: Сборка приложения
         run: python packaging/build.py --target macos --arch ${{ matrix.arch }}

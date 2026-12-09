@@ -9,16 +9,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             arch: x64
-          - os: macos-15
-            arch: arm64
           - os: macos-15-intel
             arch: x86_64
     runs-on: ${{ matrix.os }}
@@ -48,6 +51,7 @@ jobs:
           python -m ruff check studio lunacy packaging tests tools
           python -m ruff format --check studio lunacy packaging tests tools
       - name: Тесты
+        timeout-minutes: 10
         run: python packaging/run_tests.py
       - name: Пробная сборка (без установщика)
         if: runner.os == 'Windows'

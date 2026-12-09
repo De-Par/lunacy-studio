@@ -1,0 +1,38 @@
+# Проверка Apple Silicon по запросу, отдельно от очереди обычного CI
+name: CI macOS ARM64
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+      LUNACY_NO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Версия 7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # Версия 7
+        with:
+          python-version: "3.12"
+          architecture: arm64
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # Версия 7
+        with:
+          node-version: "22"
+      - name: Зависимости macOS
+        run: python -m pip install -r packaging/requirements_macos.txt
+      - name: Тесты
+        timeout-minutes: 10
+        run: python packaging/run_tests.py
+      - name: Пробная сборка macOS ARM64
+        run: python packaging/build.py --target macos --arch arm64
