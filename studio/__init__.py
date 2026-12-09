@@ -1,1 +1,1 @@
-"""Lunacy Studio."""
+"""Локальное приложение Lunacy Studio"""

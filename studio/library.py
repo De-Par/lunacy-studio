@@ -1,20 +1,23 @@
-"""Библиотека экрана: свои видео и картинки, уже готовые для слота (кадры 240×135 RGB565 и задержки).
-Живёт в Studio, а не в клавиатуре и не в профиле: %APPDATA%\\LunacyStudio\\library\\<id>\\ — frames.bin, meta.json,
-thumb.png. Переключиться на сохранённое — одна заливка, без повторной правки. id — начало SHA-256 кадров и задержек,
-поэтому одно и то же видео дважды не сохраняется."""
-import hashlib, json, os, shutil, datetime, threading
-from .store import DIR
+"""Хранение кадров RGB565 с дедупликацией по хешу содержимого и задержек"""
 
-LDIR = os.path.join(DIR, "library")
+import hashlib
+import json
+import os
+import shutil
+import datetime
+import threading
+from .store import DATA_DIR
+
+LIBRARY_DIR = os.path.join(DATA_DIR, "library")
 FRAME_BYTES = 240 * 135 * 2
-LIMIT = 60                                   # штук; ~4,5 МБ максимум на штуку — до ~270 МБ
+LIMIT = 60  # штук; ~4,5 МБ максимум на штуку - до ~270 МБ
 _lock = threading.Lock()
 
 
 def _dir(cid):
     if not (isinstance(cid, str) and len(cid) == 12 and all(c in "0123456789abcdef" for c in cid)):
         raise ValueError("нет такого видео в библиотеке")
-    return os.path.join(LDIR, cid)
+    return os.path.join(LIBRARY_DIR, cid)
 
 
 def _meta(cid):
@@ -24,24 +27,25 @@ def _meta(cid):
 
 def listing():
     out = []
-    if os.path.isdir(LDIR):
-        for cid in os.listdir(LDIR):
+    if os.path.isdir(LIBRARY_DIR):
+        for cid in os.listdir(LIBRARY_DIR):
             try:
                 m = _meta(cid)
                 out.append({**m, "thumb": f"/api/library/{cid}/thumb.png?v={m['sha'][:8]}"})
             except (OSError, ValueError, TypeError, KeyError):
-                continue                      # недописанная, повреждённая или чужая папка — пропускаем
+                continue  # недописанная, поврежденная или чужая папка - пропускаем
     out.sort(key=lambda m: m.get("created", ""), reverse=True)
     return out
 
 
 def save(name, source, body, delays):
-    """Сохранить кадры (уже проверенные вызывающим). Возвращает (meta, new)."""
+    """Сохранить кадры (уже проверенные вызывающим). Возвращает (meta, new)"""
     from lunacy import images
+
     sha = hashlib.sha256(body + b"|" + ",".join(map(str, delays)).encode()).hexdigest()
     cid = sha[:12]
     with _lock:
-        d = os.path.join(LDIR, cid)
+        d = os.path.join(LIBRARY_DIR, cid)
         if os.path.isfile(os.path.join(d, "meta.json")):
             return _meta(cid), False
         if len(listing()) >= LIMIT:
@@ -54,11 +58,21 @@ def save(name, source, body, delays):
         with open(os.path.join(tmp, "thumb.png"), "wb") as f:
             f.write(images.png(images.bgra_from_rgb565(body[:FRAME_BYTES])))
         n = len(body) // FRAME_BYTES
-        meta = {"id": cid, "sha": sha, "name": name[:60], "source": source, "frames": n, "delays": delays,
-                "loop_ms": sum(delays), "created": datetime.datetime.now().isoformat(timespec="seconds")}
+        meta = {
+            "id": cid,
+            "sha": sha,
+            "name": name[:60],
+            "source": source,
+            "frames": n,
+            "delays": delays,
+            "loop_ms": sum(delays),
+            "created": datetime.datetime.now().isoformat(timespec="seconds"),
+        }
         with open(os.path.join(tmp, "meta.json"), "w", encoding="utf-8") as f:
             json.dump(meta, f, ensure_ascii=False)
-        shutil.rmtree(d, ignore_errors=True)   # остаток без meta.json: прежнее удаление не дошло до конца (файл был занят)
+        shutil.rmtree(
+            d, ignore_errors=True
+        )  # остаток без meta.json: прежнее удаление не дошло до конца (файл был занят)
         os.replace(tmp, d)
         return meta, True
 
