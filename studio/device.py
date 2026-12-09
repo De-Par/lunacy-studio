@@ -1,6 +1,11 @@
-"""Единственный владелец клавиатуры: все потоки ходят через DeviceManager под одним замком.
-Длинные операции (заливка экрана) держат замок целиком: транзакцию 04 18..04 02 нельзя перемежать."""
-import threading, time, logging, os, sys
+"""Единственный владелец клавиатуры: все потоки ходят через DeviceManager под одним замком
+Длинные операции (заливка экрана) держат замок целиком: транзакцию 04 18..04 02 нельзя перемежать"""
+
+import threading
+import time
+import logging
+import os
+import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from lunacy import Keyboard, NoAck, Refused  # noqa: E402
@@ -13,7 +18,7 @@ class Offline(Exception):
 
 
 class Busy(Exception):
-    """Клавиатура занята длинной операцией (заливка экрана, профиль): запрос не ждёт её минутами."""
+    """Клавиатура занята длинной операцией (заливка экрана, профиль): запрос не ждет ее минутами"""
 
 
 class DeviceManager:
@@ -21,11 +26,13 @@ class DeviceManager:
         self.lock = threading.Lock()
         self.kb = None
         self.last_error = None
-        self.busy = None            # текст длинной операции для интерфейса
-        self.info = None            # Keyboard.info(), пока подключена
-        self.on_connect = []        # колбэки после подключения
+        self.busy = None  # текст длинной операции для интерфейса
+        self.info = None  # Keyboard.info(), пока подключена
+        self.on_connect = []  # колбэки после подключения
         self._stop = False
-        if os.environ.get("LUNACY_NO_DEVICE") == "1":       # проверки сборки и CI: клавиатуру не открываем вовсе
+        if (
+            os.environ.get("LUNACY_NO_DEVICE") == "1"
+        ):  # проверки сборки и CI: клавиатуру не открываем вовсе
             self.last_error = "клавиатура отключена переменной LUNACY_NO_DEVICE"
             return
         threading.Thread(target=self._watch, name="device-watch", daemon=True).start()
@@ -88,12 +95,14 @@ class DeviceManager:
             time.sleep(2)
 
     def run(self, fn, busy=None, wait=3.0):
-        """Выполнить fn(kb) под замком. Ошибка связи закрывает устройство; переподключение — в фоне.
-        wait — сколько ждать занятую клавиатуру (None — сколько потребуется: так ждут фоновые задачи)."""
+        """Выполнить fn(kb) под замком. Ошибка связи закрывает устройство; переподключение - в фоне
+        wait - сколько ждать занятую клавиатуру (None - сколько потребуется: так ждут фоновые задачи)"""
         if self._stop:
             raise Offline("сервис выключается")
         if not self.lock.acquire(timeout=-1 if wait is None else wait):
-            raise Busy(f"клавиатура занята: {self.busy or 'идёт другая операция'}. Повтори, когда закончится")
+            raise Busy(
+                f"клавиатура занята: {self.busy or 'идёт другая операция'}. Повтори, когда закончится"
+            )
         try:
             if self.kb is None and not self._open():
                 raise Offline(self.last_error or "клавиатура не подключена")
@@ -102,7 +111,7 @@ class DeviceManager:
                 return fn(self.kb)
             except Refused as e:
                 log.warning("отказ клавиатуры (%s): %s", busy, e)
-                raise                         # клавиатура ответила отказом: связь жива, устройство не закрываем
+                raise  # клавиатура ответила отказом: связь жива, устройство не закрываем
             except (NoAck, OSError) as e:
                 self._drop(e)
                 raise Offline("клавиатура не ответила. Проверь кабель и повтори")
@@ -112,7 +121,7 @@ class DeviceManager:
             self.lock.release()
 
     def try_run(self, fn):
-        """Для живой подсветки: если замок занят (идёт заливка), кадр пропускается."""
+        """Для живой подсветки: если замок занят (идет заливка), кадр пропускается"""
         if not self.lock.acquire(blocking=False):
             return None
         try:
@@ -121,9 +130,10 @@ class DeviceManager:
             try:
                 return fn(self.kb)
             except Refused as e:
-                now = time.monotonic()        # кадр не принят (вклинилась другая программа) — пропускаем
+                now = time.monotonic()  # кадр не принят (вклинилась другая программа) - пропускаем
                 if now - getattr(self, "_refused_at", 0) > 60:
-                    log.warning("живой кадр отклонён: %s", e); self._refused_at = now
+                    log.warning("живой кадр отклонён: %s", e)
+                    self._refused_at = now
                 return None
             except (NoAck, OSError) as e:
                 self._drop(e)
@@ -138,3 +148,7 @@ class DeviceManager:
                 self.kb.close()
                 self.kb = None
                 self.info = None
+
+
+def refused_text(e):
+    return f"{e}. Если открыта фирменная программа Lunacy, закрой её и повтори"
