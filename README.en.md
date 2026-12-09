@@ -1,56 +1,82 @@
-<p align="center"><img src="docs/images/banner.png" alt="Lunacy Studio: keys, macros, lighting and the little screen of the Lunacy In Space keyboard in one window"></p>
+<p align="center"><img src="docs/images/banner.png" alt="Lunacy Studio: keys, macros, lighting and the display of the Lunacy In Space 98 keyboard"></p>
 
-<h3 align="center"><a href="https://github.com/ninezeroshine/lunacy-studio/releases/latest">Download for Windows</a></h3>
+<h3 align="center">Your keyboard. Your way.</h3>
 
-<p align="center"><a href="docs/CASE-STUDY.md">How it was built (RU)</a> · <a href="docs/PROTOCOL.md">Keyboard protocol (RU)</a> · <a href="README.md">Русский</a></p>
+<p align="center">An unofficial companion for the <strong>Lunacy In Space 98</strong>.<br>Remap keys, build macros, tune the lighting and make the little screen your own.</p>
 
-Unofficial companion app for the **Lunacy In Space 98** keyboard, a replacement for the vendor driver. No administrator rights, nothing else to install. The interface is in Russian for now.
+<p align="center">
+  <a href="https://github.com/ninezeroshine/lunacy-studio/releases/latest"><strong>Download</strong></a> ·
+  <a href="docs/INSTALLATION.md">Installation (RU)</a> ·
+  <a href="docs/BUILDING.md">Build from source (RU)</a> ·
+  <a href="README.md">Русский</a>
+</p>
 
-![The app: Overview, Keys, Lighting and Macros](docs/images/demo.webp)
+![Lunacy Studio in action: overview, keys, macros and lighting](docs/images/demo.webp)
 
-## Features
+## What you can do
 
-- **Keys.** Remap any key on the base and Fn layers: another key, a shortcut, media, a mouse button, a macro, or disable it. Pick a key on the picture or just press it.
-- **Macros.** Record from the real keyboard or type text, tune delays, preview playback. Assign to a key, to Fn + key, or to a shortcut like Ctrl + Shift + M (shortcuts are handled by the app, so it must be running).
-- **Lighting.** All 20 built-in effects, per-key colours, live modes: shortcut hints, layout switch flash, system load, Ambilight.
-- **Screen.** Upload your own video, GIF or picture, trim it, adjust colour, add text or draw on it. Twelve animated patterns. Every upload is kept in “My videos”.
-- **Signals.** Focus timer on the F-row, a light cue when Claude Code waits for you, key-press heatmap.
-- **Profiles.** Save the whole setup, move it to another PC, restore factory settings.
+| Make it yours | Features |
+|---|---|
+| Keys | Base and Fn layers, shortcuts, media keys, mouse buttons and macros |
+| Macros | Record keystrokes or create from text, edit timing, preview playback |
+| Lighting | 20 built-in effects, per-key colors, shortcut hints, layout flashes and Ambilight |
+| Display | Videos, GIFs, images, drawing, 12 animated patterns and a saved media library |
+| Signals | Focus timer, Claude Code attention cues and a key-press heatmap |
+| Profiles | Save, export and move your setup to another computer |
 
-## Install
+The interface is currently in Russian. Data stays on your computer. The app can check GitHub for a new release every six hours; this check can be disabled.
 
-1. Open the [latest release](https://github.com/ninezeroshine/lunacy-studio/releases/latest) and download **LunacyStudio-Setup-…exe**.
-2. Run it. Windows SmartScreen may warn because the app has no paid code-signing certificate: click **More info → Run anyway**.
-3. Connect the keyboard **with a cable**, mode switch in the middle (USB).
-4. Quit the vendor app, including from the tray. Two programs at once get in each other's way.
+## Choose a download
 
-Windows 10 or 11, 64-bit. Tested on the Lunacy In Space 98 with firmware 1.12; other models have not been tested.
+Ready-made apps include Python and their dependencies. Available packages are listed on the [release page](https://github.com/ninezeroshine/lunacy-studio/releases/latest).
 
-There is also a **portable.zip**: unpack and run `LunacyStudio.exe`. It does not update itself, it only tells you about new versions.
+| System | Package |
+|---|---|
+| Windows 10/11 x64 | `LunacyStudio-Setup-X.Y.Z.exe` |
+| Windows without an installer | `LunacyStudio-X.Y.Z-portable.zip` |
+| macOS, Apple Silicon | `LunacyStudio-X.Y.Z-macOS-arm64.zip` |
+| macOS, Intel | `LunacyStudio-X.Y.Z-macOS-x86_64.zip` |
 
-The screen cannot be updated through the 2.4G dongle, and the rest has barely been tested there. Configuration does not work over Bluetooth at all: that is a limit of the keyboard.
+Windows is tested with keyboard firmware 1.12. **macOS is a preview:** ARM64 and x86_64 builds pass stub tests and launch checks, with USB detection and color saving also confirmed on ARM64 firmware 1.19. Other hardware operations and privacy permissions still need validation. If a release has no Mac packages yet, see the [build guide](docs/BUILDING.md).
 
-## Updates
+## Install and connect
 
-Every 6 hours the app asks GitHub whether a new version is out. If so, an **Update** button appears in the top bar with the release notes. One click downloads the installer, verifies its SHA-256, and restarts into the new version. If installation fails, the previous version starts again. You can turn the check off in the settings. Nothing else is ever sent to the internet.
+**Windows:** run the installer. If SmartScreen blocks a file obtained from the trusted release, choose **More info → Run anyway**. No administrator rights are needed. For the portable edition, unpack the entire ZIP and run `LunacyStudio.exe` with its `runtime` and `app` folders beside it.
 
-## Your data
+**macOS:** unpack the matching ZIP and move `Lunacy Studio.app` into Applications before first launch. The app lives under ☾ in the menu bar. Builds use an ad-hoc signature without Apple notarization. Accessibility is needed for global shortcuts and macro playback; Screen Recording is needed for Ambilight. See [installation details](docs/INSTALLATION.md#разрешения-macos).
 
-Everything lives in `%APPDATA%\LunacyStudio` and survives updates and uninstall. Uninstalling also removes the autostart entry and the Claude Code hooks if you enabled them.
+**Connect by USB**, set the keyboard switch to the middle position and quit the vendor app, including its tray process. Bluetooth cannot configure the keyboard; the 2.4G receiver cannot upload display content.
 
-## Irreversible operations
+Key and macro edits stay in a draft until **«Записать в клавиатуру»** is pressed; Ctrl + S and Cmd + S also work. Closing the window leaves the service running. Use the tray or menu bar to quit it completely.
 
-- Uploading to **slot 1** erases the factory animation for good. The app warns you first.
-- **Experimental features** (off by default, Settings → Program): the custom screen graphics and “Live numbers” overwrite the factory graphics in the keyboard's flash memory, and **there is no way to restore them**, because no copy is available. The upload takes about 5 minutes over a cable and cannot be interrupted. If it is cut off, icons stay half-written; connect the cable and upload again. The firmware itself is not changed. The set was tested on firmware 1.12 only, and the app warns you on any other version.
+## A closer look
 
-## Unofficial
+| Keys and the Fn layer | Macro timeline |
+|:---:|:---:|
+| ![Remapping keys on the keyboard map](docs/images/keys.jpg) | ![Macro editing and playback](docs/images/macros.jpg) |
 
-Not affiliated with or endorsed by the keyboard maker. The protocol was reconstructed for interoperability by analysing the vendor app and the firmware of a related keyboard, and by observing traffic. No vendor files are in this repository. No warranty: see the [MIT license](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md).
+| Lighting | Display editor |
+|:---:|:---:|
+| ![Lighting effects and colors](docs/images/light.jpg) | ![Images and animated patterns](docs/images/screen.jpg) |
 
-## Development
+## Updates and data
 
-A local Python service (standard library only, ctypes) plus a build-free ES-module UI. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and [docs/RELEASING.md](docs/RELEASING.md).
+Installed Windows copies download updates, verify SHA-256 and restart. Portable Windows copies and Mac apps are updated by quitting Studio and replacing the application files. Mac downloads match the running architecture. Updates preserve your data.
+
+Data lives in `%APPDATA%\LunacyStudio` on Windows and `~/Library/Application Support/LunacyStudio` on macOS. This includes profiles, the media library and `studio.log`. Before deleting a portable or Mac app, disable autostart and Claude Code integration in its settings. The Windows uninstaller removes those integrations for you.
+
+Uploading to **slot 1** permanently replaces its factory animation. Use slot 2 first. Experimental screen graphics and live numbers are disabled by default because they overwrite factory images in flash memory, with no original backup available.
+
+## Build and contribute
+
+The Python service shares the protocol and API between platforms. Windows uses the standard library and ctypes; macOS uses HIDAPI, PyObjC, Pillow and psutil. The ES-module interface needs no frontend build step.
 
 ```bash
-powershell -ExecutionPolicy Bypass -File packaging/run-tests.ps1
+python tools/check_repository.py
+python packaging/run_tests.py
+python packaging/build.py --help
 ```
+
+See the [build guide](docs/BUILDING.md), [code structure](docs/DEVELOPMENT.md), [protocol](docs/PROTOCOL.md) and [contribution guide](CONTRIBUTING.md).
+
+Not affiliated with or endorsed by the keyboard manufacturer. The protocol was reconstructed for interoperability; no vendor files are included. Code is licensed under [MIT](LICENSE); see [third-party notices](THIRD_PARTY_NOTICES.md).
