@@ -89,7 +89,7 @@ class LiveEngine:
         self.overlay = None  # что сейчас рисуется (для интерфейса)
         self._ov = None  # подпись кадра, пока он считается
         self.layout_flash = None
-        self._layout_restore_pending = False
+        self._hardware_restore_pending = False
         self._flash_lock = threading.Lock()
         self.preview = None  # (до, кадр, подпись) - превью и вспышки из интерфейса
         self._lighting_lock = threading.RLock()
@@ -121,7 +121,7 @@ class LiveEngine:
             self.preview = None
             self._last_frame = None
             self.overlay = None
-            self._layout_restore_pending = False
+            self._hardware_restore_pending = False
 
     def flash_layout(self, language):
         smart = self.store.get("smart")
@@ -252,7 +252,7 @@ class LiveEngine:
             return True
 
         if self.dm.try_run(restore):
-            self._layout_restore_pending = False
+            self._hardware_restore_pending = False
 
     def _software(self, smart, now):
         mode = smart.get("software")
@@ -356,21 +356,20 @@ class LiveEngine:
             smart = self.store.get("smart")
             self._ov = None
             layout_frame = None
+            hints_frame = None
             if self.preview and self.preview[0] > now:
                 frame, self._ov = self.preview[1], self.preview[2]
             else:
                 self.preview = None
                 layout_frame = self._layout_flash(now)
+                hints_frame = self._hints(smart) if layout_frame is None else None
                 frame = (
-                    layout_frame
-                    or self._hints(smart)
-                    or self._timer(now)
-                    or self._software(smart, now)
+                    layout_frame or hints_frame or self._timer(now) or self._software(smart, now)
                 )
             self.overlay = self._ov
             if frame is None:
                 self._last_frame = None
-                if self._layout_restore_pending:
+                if self._hardware_restore_pending:
                     self._restore_hardware_lighting()
                 return 0
             try:
@@ -383,8 +382,8 @@ class LiveEngine:
             if frame != self._last_frame or now - self._last_sent > KEEPALIVE:
                 if self.dm.try_run(lambda kb: kb.live(frame)) is not None:
                     self._last_frame, self._last_sent = frame, now
-                    if layout_frame is not None:
-                        self._layout_restore_pending = True
+                    if layout_frame is not None or hints_frame is not None:
+                        self._hardware_restore_pending = True
                     return 1
             return 0
 
@@ -413,7 +412,9 @@ class LiveEngine:
         return {str(i): [int(v) for v in c] for i, c in f.items()}
 
     def status(self):
+        modifiers = self.watcher.mods()
         return {
+            "modifiers": [name for name in ORDER if name in modifiers],
             "overlay": self.overlay,
             "fps": round(self.fps, 1),
             "app": self.fg_exe,

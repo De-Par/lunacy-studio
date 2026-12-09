@@ -452,7 +452,7 @@ function renderApp() {
       </div>
       <span class="msg" id="appMsg" aria-live="polite"></span>
       ${store.server.platform?.name === "macOS" ? `<div class="set-row stacked">
-        <span class="t">Разрешения macOS</span><span class="d">Настройки системы → Конфиденциальность и безопасность. «Универсальный доступ» нужен для сочетаний, макросов и подсчёта нажатий; «Запись экрана» — для Ambilight. Настройка клавиатуры по USB работает без них. При запуске из исходников разрешение выдаётся Python или терминалу.</span>
+        <span class="t">Разрешения macOS</span><span class="d">Настройки системы → Конфиденциальность и безопасность. «Универсальный доступ» нужен для сочетаний, макросов и подсчёта нажатий; «Запись экрана» — для Ambilight. Подсказчик удерживаемых модификаторов и настройка по USB работают без этих разрешений. При запуске из исходников разрешение выдаётся Python или терминалу.</span>
         <span class="d" id="macPermissions">${permissionText(store.status?.permissions || store.server.permissions)}</span>
       </div>` : ""}
       <div class="divider"></div>

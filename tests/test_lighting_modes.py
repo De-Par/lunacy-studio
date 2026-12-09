@@ -220,11 +220,11 @@ class LightingModeTests(unittest.TestCase):
         self.engine._draw(flash.started)
         with patch.object(self.dm, "try_run", return_value=None):
             self.engine._draw(flash.until)
-        self.assertTrue(self.engine._layout_restore_pending)
+        self.assertTrue(self.engine._hardware_restore_pending)
         with patch.object(self.dm.kb, "user_light_mode") as restore:
             self.engine._draw(flash.until + 1)
             restore.assert_called_once_with(brightness=3, save=False)
-        self.assertFalse(self.engine._layout_restore_pending)
+        self.assertFalse(self.engine._hardware_restore_pending)
 
     def test_disabling_layout_signal_dismisses_active_flash(self):
         self.engine.flash_layout("ru")
@@ -268,6 +268,46 @@ class LightingModeTests(unittest.TestCase):
         with patch("studio.live.platform_api.foreground", return_value=("editor", 0x0419)):
             self.engine._read_foreground(self.store.get("smart"))
             self.assertIsNone(self.engine.layout_flash)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS native backends")
+    def test_mac_hint_polling_without_event_tap(self):
+        from studio.platforms.macos import api as mac_api
+
+        watcher = mac_api.KeyWatcher(start=False)
+        self.engine.watcher = watcher
+        with (
+            patch.object(
+                mac_api.Q, "CGEventSourceFlagsState", return_value=mac_api.MOD_FLAGS["win"] | 0x0008
+            ) as flags,
+            patch.object(mac_api.time, "monotonic", return_value=100) as clock,
+        ):
+            self.engine._draw(100)
+            self.assertEqual(self.engine.overlay, "сплошной цвет")
+            clock.return_value = 100.7
+            self.engine._draw(100.7)
+            self.assertTrue(self.engine.overlay.startswith("подсказки win"))
+            self.assertEqual(self.engine.status()["modifiers"], ["win"])
+            self.assertIsNotNone(self.engine.frame_now())
+            self.assertIsNone(watcher.tap)
+            flags.return_value = 0
+            clock.return_value = 101
+            self.engine._draw(101)
+            self.assertEqual(self.engine.overlay, "сплошной цвет")
+            self.assertEqual(self.engine.status()["modifiers"], [])
+
+    def test_releasing_hint_restores_hardware_lighting_immediately(self):
+        self.lighting.apply_effect({"mode": 2})
+        self.engine.watcher.held = {0xA2}
+        self.engine.watcher.mods_since = time.monotonic() - 2
+        self.engine._draw(time.monotonic())
+        self.assertTrue(self.engine.overlay.startswith("подсказки ctrl"))
+        self.engine.watcher.held.clear()
+        with patch.object(self.dm.kb, "light_mode") as restore:
+            self.engine._draw(time.monotonic())
+            self.assertIsNone(self.engine.overlay)
+            self.assertIsNone(self.engine.frame_now())
+            self.assertFalse(restore.call_args.kwargs["save"])
+            self.assertEqual(restore.call_count, 1)
 
     def test_timer_overrides_background_and_key_only_dismisses_finished_timer(self):
         self.signals.timer({"minutes": 1})

@@ -235,20 +235,22 @@ function strip(keys, cls, label) {
   return `<div class="demo-strip ${cls}" role="img" aria-label="${esc(label)}">${keys.map(([t, c, k], i) =>
     `<kbd class="${k || ""}" style="--i:${i}${c ? `;--c:${c}` : ""}">${esc(t)}</kbd>`).join("")}</div>`;
 }
-const HINT_DEMO = [["Ctrl", null, "mod"], ["A", "#3d7bff", "lit"], ["Z", "#3d7bff", "lit"], ["X", "#3d7bff", "lit"], ["C", "#3d7bff", "lit"],
+const HINT_KEYS = [["A", "#3d7bff", "lit"], ["Z", "#3d7bff", "lit"], ["X", "#3d7bff", "lit"], ["C", "#3d7bff", "lit"],
   ["V", "#3d7bff", "lit"], ["S", "#2fd27a", "lit"], ["W", "#ff4a3d", "lit"], ["T", "#ffa23d", "lit"], ["F", "#2fd6d6", "lit"]];
 const LANG_DEMO = ["Й", "Ц", "У", "К", "Е", "Н", "Г", "Ш", "Щ", "З"].map((t) => [t, null, "lit"]);
 
 function renderCards() {
   const sm = store.server.profile.smart;
+  const hintModifier = store.server.platform?.name === "macOS" ? "Cmd" : "Ctrl";
   $("#sigCards", v.root).innerHTML = `
     <section class="panel"><div class="panel-body stack">
       <div class="row between"><h2>Подсказчик</h2><label class="toggle"><input type="checkbox" data-smart="hints" aria-label="Подсказчик горячих клавиш" ${sm.hints ? "checked" : ""}><i></i></label></div>
-      <p class="muted">Зажми Ctrl, Alt, Shift или Win — через мгновение загорятся клавиши, у которых есть сочетание, цветом по смыслу.</p>
-      ${strip(HINT_DEMO, `hint${sm.hints ? "" : " off"}`, "Пример: зажат Ctrl, клавиши сочетаний горят цветами групп")}
+      <p class="muted">Зажми Ctrl, ${modifierLabel("Alt")}, Shift или ${modifierLabel("Win")} - через мгновение загорятся клавиши сочетаний, цветом по смыслу.</p>
+      ${strip([[hintModifier, null, "mod"], ...HINT_KEYS], `hint${sm.hints ? "" : " off"}`, `Пример: зажат ${hintModifier}, клавиши сочетаний горят цветами групп`)}
       <div class="ctl-row" ${sm.hints ? "" : 'style="opacity:.5"'}><div class="row between"><h3>Задержка</h3><span class="annot num" id="hdV">${sm.hint_delay_ms} мс</span></div>
         <input class="range" type="range" min="0" max="1000" step="50" id="hintDelay" value="${sm.hint_delay_ms}" style="--p:${sm.hint_delay_ms / 10}%">
         <p class="note">Меньше — подсказка сразу; больше — не мелькает при быстрых сочетаниях.</p></div>
+      <p class="note" id="hintStatus" role="status"></p>
       <span class="msg" data-msg="hints"></span>
     </div></section>
 
@@ -259,7 +261,20 @@ function renderCards() {
   const hd = $("#hintDelay", cards);
   hd.oninput = () => { $("#hdV", cards).textContent = hd.value + " мс"; hd.style.setProperty("--p", hd.value / 10 + "%"); };
   hd.onchange = () => setSmart("hint_delay_ms", +hd.value);
-  renderLayout(); renderTimer();
+  renderLayout(); renderTimer(); renderHintStatus(store.status);
+}
+
+function renderHintStatus(status) {
+  const box = v && $("#hintStatus", v.root); if (!box) return;
+  const live = status?.live || store.server.live || {};
+  const smart = store.server.profile.smart;
+  const modifiers = (live.modifiers || []).join("+");
+  if (!smart.hints) box.textContent = "Подсказчик выключен";
+  else if (!status?.connected) box.textContent = "Подключи клавиатуру, чтобы видеть подсказки на ней";
+  else if (status.busy) box.textContent = `Клавиатура занята: ${status.busy}`;
+  else if (live.overlay?.startsWith("подсказки ")) box.textContent = `Подсказка на клавиатуре: ${comboText(modifiers)}`;
+  else if (modifiers) box.textContent = `Удерживается ${comboText(modifiers)}. Подсказка появится после задержки, если для сочетания есть команды`;
+  else box.textContent = `Удерживай ${["Ctrl", "Alt", "Shift", "Win"].map(modifierLabel).join(", ")} дольше ${fmt.ms(smart.hint_delay_ms)}`;
 }
 
 async function setSmart(key, val, inp) {
@@ -394,6 +409,7 @@ function tickTimer(t) {
 
 // живые обновления из /api/status
 function live(st) {
+  renderHintStatus(st);
   const tc = $("#timerCard", v.root);
   const t = st.timer || {}, was = tc?.dataset.busy === "1", busy = !!(t.running || t.ringing);
   if (tc) { if (was !== busy) { tc.dataset.busy = busy ? "1" : "0"; renderTimer(); } else tickTimer(t); }

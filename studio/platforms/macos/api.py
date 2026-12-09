@@ -126,6 +126,30 @@ MOD_FLAGS = {
     "alt": Q.kCGEventFlagMaskAlternate,
     "win": Q.kCGEventFlagMaskCommand,
 }
+# Маски левой и правой сторон из IOKit/hidsystem/IOLLEvent.h
+MOD_SIDE_FLAGS = {
+    0xA2: 0x0001,
+    0xA3: 0x2000,
+    0xA0: 0x0002,
+    0xA1: 0x0004,
+    0xA4: 0x0020,
+    0xA5: 0x0040,
+    0x5B: 0x0008,
+    0x5C: 0x0010,
+}
+
+
+def modifier_keys(flags):
+    """Только модификаторы: стороны из флагов устройства, общая маска для удаленного ввода"""
+    held = {
+        vk for vk, mask in MOD_SIDE_FLAGS.items() if flags & mask and flags & MOD_FLAGS[MODS[vk]]
+    }
+    for name, mask in MOD_FLAGS.items():
+        if flags & mask and not any(MODS[vk] == name for vk in held):
+            held.add(K.MOD_VK[name][0])
+    return held
+
+
 _ax = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
 _ax.AXIsProcessTrusted.restype = ctypes.c_bool
 
@@ -156,6 +180,7 @@ def key_pressed(vk):
 class KeyWatcher:
     def __init__(self, start=True):
         self.held, self._down, self._eaten = set(), set(), set()
+        self._state_lock = threading.RLock()
         self.mods_since, self.other_pressed = 0.0, False
         self.counting, self.counts = False, {}
         self._counts_lock = threading.Lock()
@@ -166,22 +191,33 @@ class KeyWatcher:
             threading.Thread(target=self._loop, name="keytap", daemon=True).start()
 
     def mods(self):
-        for vk in list(self.held):
-            if not key_pressed(vk):
-                self.held.discard(vk)
-        return frozenset(MODS[v] for v in self.held)
+        # Флаги сессии доступны без перехвата обычных клавиш и восстанавливают пропущенные события
+        with self._state_lock:
+            flags = int(Q.CGEventSourceFlagsState(Q.kCGEventSourceStateCombinedSessionState))
+            held = modifier_keys(flags)
+            old = frozenset(MODS[v] for v in self.held)
+            current = frozenset(MODS[v] for v in held)
+            if old != current:
+                self.mods_since, self.other_pressed = time.monotonic(), False
+            self.held = held
+            return current
 
     def handle(self, vk, down, injected=False):
         """Возвращает True для перехвата сочетания макроса с общими кодами профиля"""
+        with self._state_lock:
+            return self._handle(vk, down, injected)
+
+    def _handle(self, vk, down, injected):
         if injected:
             return False
         if vk in MODS:
+            previous = {MODS[key] for key in self.held}
             if down:
-                if not self.held:
-                    self.mods_since, self.other_pressed = time.monotonic(), False
                 self.held.add(vk)
             else:
                 self.held.discard(vk)
+            if previous != {MODS[key] for key in self.held}:
+                self.mods_since, self.other_pressed = time.monotonic(), False
         elif down and self.held:
             self.other_pressed = True
             if self.on_combo and self.on_combo(vk, self.mods()):
@@ -220,7 +256,11 @@ class KeyWatcher:
             vk = MAC_TO_VK.get(code)
             if vk is None:
                 return event
-            down = key_pressed(vk) if kind == Q.kCGEventFlagsChanged else kind == Q.kCGEventKeyDown
+            down = (
+                vk in modifier_keys(int(Q.CGEventGetFlags(event)))
+                if kind == Q.kCGEventFlagsChanged
+                else kind == Q.kCGEventKeyDown
+            )
             if self.handle(vk, down):
                 return None
         except Exception:

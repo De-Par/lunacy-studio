@@ -174,7 +174,9 @@ class PlatformTests(unittest.TestCase):
         self.assertEqual(watcher.today, 1)
         self.assertEqual(watcher.take_counts(), {0x41: 2})
         watcher.handle(0x41, False)
-        with patch.object(mac_api, "key_pressed", lambda vk: vk in watcher.held):
+        with patch.object(
+            mac_api.Q, "CGEventSourceFlagsState", return_value=mac_api.MOD_FLAGS["win"] | 0x0008
+        ):
             watcher.handle(0x5B, True)
             self.assertEqual(
                 watcher.mods(), {"win"}
@@ -182,6 +184,72 @@ class PlatformTests(unittest.TestCase):
             watcher.on_combo = lambda vk, mods: vk == 0x4D and mods == {"win"}
             self.assertTrue(watcher.handle(0x4D, True))
             self.assertTrue(watcher.handle(0x4D, False))
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS native backends")
+    def test_mac_modifiers_work_without_event_tap_and_keep_hold_delay(self):
+        from studio.platforms.macos import api as mac_api
+
+        watcher = mac_api.KeyWatcher(start=False)
+        ctrl, shift = mac_api.MOD_FLAGS["ctrl"], mac_api.MOD_FLAGS["shift"]
+        with (
+            patch.object(mac_api, "accessibility_allowed", return_value=False),
+            patch.object(mac_api.Q, "CGEventSourceFlagsState") as flags,
+            patch.object(mac_api.time, "monotonic", return_value=100) as clock,
+        ):
+            flags.return_value = ctrl | 0x0001
+            self.assertEqual(watcher.mods(), {"ctrl"})
+            self.assertEqual(watcher.held, {0xA2})
+            self.assertEqual(watcher.mods_since, 100)
+            clock.return_value = 101
+            self.assertEqual(watcher.mods(), {"ctrl"})
+            self.assertEqual(watcher.mods_since, 100)
+            flags.return_value = ctrl | shift | 0x0001 | 0x0004
+            self.assertEqual(watcher.mods(), {"ctrl", "shift"})
+            self.assertEqual(watcher.held, {0xA2, 0xA1})
+            self.assertEqual(watcher.mods_since, 101)
+            flags.return_value = 0
+            self.assertEqual(watcher.mods(), set())
+            self.assertEqual(watcher.held, set())
+            self.assertIsNone(watcher.tap)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS native backends")
+    def test_mac_modifier_sides_and_combined_flags(self):
+        from studio.platforms.macos import api as mac_api
+
+        for vk, side in mac_api.MOD_SIDE_FLAGS.items():
+            with self.subTest(vk=vk):
+                flag = mac_api.MOD_FLAGS[mac_api.MODS[vk]]
+                self.assertEqual(mac_api.modifier_keys(flag | side), {vk})
+                self.assertEqual(mac_api.modifier_keys(side), set())
+        self.assertEqual(mac_api.modifier_keys(mac_api.MOD_FLAGS["win"]), {0x5B})
+        self.assertEqual(
+            mac_api.modifier_keys(mac_api.MOD_FLAGS["ctrl"] | 0x0001 | 0x2000), {0xA2, 0xA3}
+        )
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS native backends")
+    def test_mac_modifier_callback_uses_event_flags_before_system_state_updates(self):
+        from studio.platforms.macos import api as mac_api
+
+        watcher = mac_api.KeyWatcher(start=False)
+        event = object()
+        ctrl = mac_api.MOD_FLAGS["ctrl"]
+
+        def field(event, name):
+            return 0 if name == mac_api.Q.kCGEventSourceUserData else 59
+
+        with (
+            patch.object(mac_api, "key_pressed", return_value=False),
+            patch.object(mac_api.Q, "CGEventGetIntegerValueField", side_effect=field),
+            patch.object(mac_api.Q, "CGEventGetFlags", return_value=ctrl | 0x0001) as flags,
+        ):
+            self.assertIs(
+                watcher._callback(None, mac_api.Q.kCGEventFlagsChanged, event, None), event
+            )
+            self.assertEqual(watcher.held, {0xA2})
+            flags.return_value = ctrl | 0x2000
+            watcher.held.add(0xA3)
+            watcher._callback(None, mac_api.Q.kCGEventFlagsChanged, event, None)
+            self.assertEqual(watcher.held, {0xA3})
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS native backends")
     def test_mac_macro_flags_and_permission_denial(self):
