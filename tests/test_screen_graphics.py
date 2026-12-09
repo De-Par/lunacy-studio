@@ -14,13 +14,12 @@ TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, TESTS_DIR)
 import stub_server  # noqa: E402
 
-PORT = 47802
-app, httpd, tmp = stub_server.start(PORT, block_delay=0.004)
+app, httpd, tmp = stub_server.start(0, block_delay=0.004)
 import fake_keyboard  # noqa: E402
 from studio import graphics as G  # noqa: E402
 
 FK = fake_keyboard.FakeKeyboard
-BASE = f"http://127.0.0.1:{PORT}"
+BASE = f"http://127.0.0.1:{httpd.server_port}"
 
 ok = fail = 0
 

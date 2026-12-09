@@ -1,5 +1,4 @@
 # Выпуск: тег vX.Y.Z → тесты → установщик и портативный ZIP → выпуск на GitHub с текстом из CHANGELOG.md
-# Установленные копии Lunacy Studio увидят выпуск и предложат обновиться (studio/updater.py)
 # Сборка идет без права записи; публикует отдельная задача, в которой чужого кода нет. Действия закреплены по SHA
 name: Release
 
@@ -16,14 +15,13 @@ jobs:
     timeout-minutes: 30
     env:
       PYTHONUTF8: "1"
-      LUNACY_NO_UPDATE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Версия 7
         with:
           persist-credentials: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # Версия 7
         with:
-          python-version: "3.11"
+          python-version: "3.12"
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # Версия 7
         with:
           node-version: "22"
@@ -37,8 +35,8 @@ jobs:
 
       - name: Тесты
         timeout-minutes: 10
-        shell: pwsh
-        run: python packaging/run_tests.py
+        shell: bash
+        run: ./test.sh
 
       - name: Inno Setup
         shell: pwsh
@@ -48,13 +46,14 @@ jobs:
           }
 
       - name: Сборка
-        run: python packaging/build_windows.py
+        shell: bash
+        run: ./build.sh
 
       - name: Текст выпуска из CHANGELOG.md
         shell: pwsh
         run: |
           $ver = "${{ github.ref_name }}".TrimStart("v")
-          python -c "import re,sys; t=open('CHANGELOG.md',encoding='utf-8').read(); m=re.search(r'^## \[' + re.escape(sys.argv[1]) + r'\][^\n]*\n(.*?)(?=^## \[|\Z)', t, re.S | re.M); open('dist/notes.md','w',encoding='utf-8').write((m.group(1).strip() if m else 'Без описания') + '\n\n---\nСкачайте **LunacyStudio-Setup-' + sys.argv[1] + '.exe**. Если программа уже установлена, она обновится сама.')" $ver
+          python -c "import re,sys; t=open('CHANGELOG.md',encoding='utf-8').read(); m=re.search(r'^## \[' + re.escape(sys.argv[1]) + r'\][^\n]*\n(.*?)(?=^## \[|\Z)', t, re.S | re.M); open('dist/notes.md','w',encoding='utf-8').write((m.group(1).strip() if m else 'Без описания') + '\n\n---\nСкачайте **LunacyStudio-Setup-' + sys.argv[1] + '.exe**. Перед установкой закройте Studio.')" $ver
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # Версия 7
         with:
@@ -76,7 +75,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       PYTHONUTF8: "1"
-      LUNACY_NO_UPDATE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Версия 7
         with:
@@ -88,13 +86,11 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # Версия 7
         with:
           node-version: "22"
-      - name: Зависимости macOS
-        run: python -m pip install -r packaging/requirements_macos.txt
       - name: Тесты
         timeout-minutes: 10
-        run: python packaging/run_tests.py
+        run: ./test.sh
       - name: Сборка приложения
-        run: python packaging/build.py --target macos --arch ${{ matrix.arch }}
+        run: ./build.sh --arch ${{ matrix.arch }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # Версия 7
         with:
           name: release-macos-${{ matrix.arch }}

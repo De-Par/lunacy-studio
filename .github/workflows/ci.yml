@@ -27,7 +27,6 @@ jobs:
     runs-on: ${{ matrix.os }}
     env:
       PYTHONUTF8: "1"
-      LUNACY_NO_UPDATE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Версия 7
         with:
@@ -39,23 +38,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # Версия 7
         with:
           node-version: "22"
-      - name: Зависимости macOS
-        if: runner.os == 'macOS'
-        run: python -m pip install -r packaging/requirements_macos.txt
-      - name: Инструменты оформления
-        run: python -m pip install -r requirements_dev.txt
-      - name: Структура и документация
-        run: python tools/check_repository.py
-      - name: Проверка Python
-        run: |
-          python -m ruff check studio lunacy packaging tests tools
-          python -m ruff format --check studio lunacy packaging tests tools
-      - name: Тесты
+      - name: Проверки
         timeout-minutes: 10
-        run: python packaging/run_tests.py
-      - name: Пробная сборка (без установщика)
-        if: runner.os == 'Windows'
-        run: python packaging/build_windows.py --no-installer
-      - name: Пробная сборка macOS
-        if: runner.os == 'macOS'
-        run: python packaging/build.py --target macos --arch ${{ matrix.arch }}
+        shell: bash
+        run: ./test.sh
+      - name: Пробная сборка
+        shell: bash
+        run: ./build.sh ${{ runner.os == 'Windows' && '--no-installer' || '' }}
