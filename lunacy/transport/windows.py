@@ -1,5 +1,7 @@
-"""Минимальный HID-доступ на Windows через hid.dll / setupapi / kernel32 (ctypes, без зависимостей)."""
-import ctypes, ctypes.wintypes as wt
+"""Минимальный HID-доступ на Windows через hid.dll / setupapi / kernel32 (ctypes, без зависимостей)"""
+
+import ctypes
+import ctypes.wintypes as wt
 from ctypes import byref, sizeof, Structure, c_ushort, c_ulong, c_void_p
 
 hid = ctypes.WinDLL("hid")
@@ -20,26 +22,42 @@ class _IFDATA(Structure):
 
 
 class _ATTRS(Structure):
-    _fields_ = [("Size", c_ulong), ("VendorID", c_ushort), ("ProductID", c_ushort), ("VersionNumber", c_ushort)]
+    _fields_ = [
+        ("Size", c_ulong),
+        ("VendorID", c_ushort),
+        ("ProductID", c_ushort),
+        ("VersionNumber", c_ushort),
+    ]
 
 
 class OVERLAPPED(Structure):
-    _fields_ = [("Internal", ctypes.c_size_t), ("InternalHigh", ctypes.c_size_t),
-                ("Offset", wt.DWORD), ("OffsetHigh", wt.DWORD), ("hEvent", c_void_p)]
+    _fields_ = [
+        ("Internal", ctypes.c_size_t),
+        ("InternalHigh", ctypes.c_size_t),
+        ("Offset", wt.DWORD),
+        ("OffsetHigh", wt.DWORD),
+        ("hEvent", c_void_p),
+    ]
 
 
 def device_paths():
-    g = GUID(); hid.HidD_GetHidGuid(byref(g))
-    h = setup.SetupDiGetClassDevsW(byref(g), None, None, 0x12)  # PRESENT | DEVICEINTERFACE
+    g = GUID()
+    hid.HidD_GetHidGuid(byref(g))
+    h = setup.SetupDiGetClassDevsW(
+        byref(g), None, None, 0x12
+    )  # Флаги поиска: PRESENT | DEVICEINTERFACE
     out, i = [], 0
     try:
         while True:
-            d = _IFDATA(); d.cbSize = sizeof(d)
+            d = _IFDATA()
+            d.cbSize = sizeof(d)
             if not setup.SetupDiEnumDeviceInterfaces(c_void_p(h), None, byref(g), i, byref(d)):
                 return out
             i += 1
             need = wt.DWORD()
-            setup.SetupDiGetDeviceInterfaceDetailW(c_void_p(h), byref(d), None, 0, byref(need), None)
+            setup.SetupDiGetDeviceInterfaceDetailW(
+                c_void_p(h), byref(d), None, 0, byref(need), None
+            )
             buf = ctypes.create_string_buffer(need.value)
             ctypes.cast(buf, ctypes.POINTER(wt.DWORD))[0] = 8 if sizeof(c_void_p) == 8 else 6
             if setup.SetupDiGetDeviceInterfaceDetailW(c_void_p(h), byref(d), buf, need, None, None):
@@ -54,7 +72,7 @@ def find(tag):
 
 
 class HidDevice:
-    """Открытый HID-интерфейс. overlapped=True нужен для чтения input-отчётов с таймаутом."""
+    """Открытый HID-интерфейс. overlapped=True нужен для чтения input-отчетов с таймаутом"""
 
     def __init__(self, path, overlapped=False):
         self.path = path
@@ -67,21 +85,30 @@ class HidDevice:
 
     def close(self):
         if self.h:
-            k32.CloseHandle(self.h); self.h = None
+            k32.CloseHandle(self.h)
+            self.h = None
 
-    def __enter__(self): return self
-    def __exit__(self, *a): self.close()
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        self.close()
 
     def attributes(self):
-        """HidD_GetAttributes: (vid, pid, VersionNumber = bcdDevice) или None."""
-        a = _ATTRS(); a.Size = sizeof(a)
-        return (a.VendorID, a.ProductID, a.VersionNumber) if hid.HidD_GetAttributes(self.h, byref(a)) else None
+        """HidD_GetAttributes: (vid, pid, VersionNumber = bcdDevice) или None"""
+        a = _ATTRS()
+        a.Size = sizeof(a)
+        return (
+            (a.VendorID, a.ProductID, a.VersionNumber)
+            if hid.HidD_GetAttributes(self.h, byref(a))
+            else None
+        )
 
     def strings(self):
-        """(производитель, продукт) из строковых дескрипторов USB; None, если устройство не отдало."""
+        """(производитель, продукт) из строковых дескрипторов USB; None, если устройство не отдало"""
         out = []
         for fn in (hid.HidD_GetManufacturerString, hid.HidD_GetProductString):
-            b = ctypes.create_unicode_buffer(127)            # предел HID: 126 символов + 0
+            b = ctypes.create_unicode_buffer(127)  # предел HID: 126 символов + 0
             out.append(b.value or None if fn(self.h, b, sizeof(b)) else None)
         return tuple(out)
 
@@ -90,19 +117,22 @@ class HidDevice:
         return bool(hid.HidD_SetFeature(self.h, b, len(data)))
 
     def get_feature(self, size: int, report_id=0):
-        b = (ctypes.c_ubyte * size)(); b[0] = report_id
+        b = (ctypes.c_ubyte * size)()
+        b[0] = report_id
         return bytes(b) if hid.HidD_GetFeature(self.h, b, size) else None
 
     def _io(self, fn, buf, size, timeout_ms):
-        ov = OVERLAPPED(); ov.hEvent = k32.CreateEventW(None, True, False, None)
+        ov = OVERLAPPED()
+        ov.hEvent = k32.CreateEventW(None, True, False, None)
         try:
             n = wt.DWORD()
             if not fn(self.h, buf, size, byref(n), byref(ov)):
-                if ctypes.get_last_error() != 997:  # ERROR_IO_PENDING
+                if ctypes.get_last_error() != 997:  # Операция ожидает завершения: ERROR_IO_PENDING
                     return None
                 if k32.WaitForSingleObject(c_void_p(ov.hEvent), timeout_ms) != 0:
-                    # дождаться, пока ядро действительно отпустит буфер и OVERLAPPED, иначе оно допишет в освобождённую память
-                    k32.CancelIo(self.h); k32.GetOverlappedResult(self.h, byref(ov), byref(n), True)
+                    # дождаться, пока ядро действительно отпустит буфер и OVERLAPPED, иначе оно допишет в освобожденную память
+                    k32.CancelIo(self.h)
+                    k32.GetOverlappedResult(self.h, byref(ov), byref(n), True)
                     return None
                 if not k32.GetOverlappedResult(self.h, byref(ov), byref(n), False):
                     return None
