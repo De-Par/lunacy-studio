@@ -54,6 +54,8 @@ def start(port=47801, block_delay=0.002):
 
 
 if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("--port", type=int, default=47801)
     ap.add_argument(

@@ -11,31 +11,31 @@ import time
 import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+# -I игнорирует PYTHONUTF8, поэтому кодировку задаем в командной строке
 PYTHON = (
     ["/usr/bin/arch", "-" + platform.machine(), sys.executable]
     if sys.platform == "darwin"
     else [sys.executable]
-)
+) + ["-I", "-X", "utf8"]
 
 
 def main():
+    sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     failures = []
     with tempfile.TemporaryDirectory(prefix="lunacy-tests-") as tmp:
-        env = dict(os.environ, LUNACY_NO_UPDATE="1", LUNACY_DATA_DIR=tmp, PYTHONUTF8="1")
+        env = dict(os.environ, LUNACY_NO_UPDATE="1", LUNACY_DATA_DIR=tmp)
         env.pop("LUNACY_ALLOW_REAL", None)
         env.pop("LUNACY_NO_DEVICE", None)  # В заглушке DeviceManager открывает только FakeKeyboard
 
         def step(name):
             print(f"== {name}", flush=True)
-            cmd = (
-                ["node", "tests/" + name]
-                if name.endswith(".mjs")
-                else PYTHON + ["-I", "tests/" + name]
-            )
+            cmd = ["node", "tests/" + name] if name.endswith(".mjs") else PYTHON + ["tests/" + name]
             if subprocess.run(cmd, cwd=ROOT, env=env).returncode:
                 failures.append(name)
 
         for name in (
+            "test_runner.py",
             "test_profile_store.py",
             "test_screen_graphics.py",
             "test_live_screen.py",
@@ -55,8 +55,7 @@ def main():
         env["STUDIO_URL"] = url
         with open(os.path.join(tmp, "stub.log"), "w+", encoding="utf-8") as log:
             stub = subprocess.Popen(
-                PYTHON
-                + ["-I", "tests/stub_server.py", "--port", str(port), "--block-delay", "0.01"],
+                PYTHON + ["tests/stub_server.py", "--port", str(port), "--block-delay", "0.01"],
                 cwd=ROOT,
                 env=env,
                 stdout=log,
