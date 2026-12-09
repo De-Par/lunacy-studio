@@ -25,10 +25,12 @@ body:
     validations:
       required: true
   - type: input
-    id: windows
+    id: system
     attributes:
-      label: Windows
-      placeholder: "Windows 11 23H2"
+      label: Система и архитектура
+      placeholder: "Windows 11 x64 или macOS 15 ARM64 / Intel"
+    validations:
+      required: true
   - type: textarea
     id: what
     attributes:
@@ -40,5 +42,5 @@ body:
     id: log
     attributes:
       label: Журнал
-      description: Последние строки файла %APPDATA%\LunacyStudio\studio.log (Win+R → %APPDATA%\LunacyStudio). Перед вставкой просмотрите текст: в путях может быть имя пользователя Windows
+      description: "Последние строки studio.log из %APPDATA%\\LunacyStudio на Windows или ~/Library/Application Support/LunacyStudio на Mac. Перед вставкой удалите личные сведения из путей"
       render: text

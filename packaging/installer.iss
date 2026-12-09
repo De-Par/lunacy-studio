@@ -1,14 +1,14 @@
-; Установщик Lunacy Studio (Inno Setup 6). Собирает packaging/build.py:
+; Установщик Lunacy Studio (Inno Setup 6). Собирает packaging/build_windows.py:
 ;   ISCC /DAppVersion=1.2.3 /DStage=<папка сборки> packaging\installer.iss
 ; Ставится в профиль пользователя без прав администратора. Профиль, макросы и «Мои видео» лежат в
-; %APPDATA%\LunacyStudio и при обновлении и удалении не трогаются.
-; Автообновление запускает этот же установщик тихо: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1.
+; %APPDATA%\LunacyStudio и при обновлении и удалении не трогаются
+; Автообновление запускает этот же установщик тихо: /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
 #endif
 #ifndef Stage
-  #define Stage "..\build\stage"
+  #define Stage "..\build\windows\stage"
 #endif
 
 [Setup]
@@ -72,13 +72,13 @@ Name: "{autoprograms}\Lunacy Studio"; Filename: "{app}\LunacyStudio.exe"
 Name: "{autodesktop}\Lunacy Studio"; Filename: "{app}\LunacyStudio.exe"; Tasks: desktopicon
 
 [Registry]
-; та же строка, что собирает сама Studio (server.autostart_cmd), — переключатель в настройках её узнаёт.
-; При обновлении не пишем: человек мог выключить автозапуск в настройках, и это его выбор.
+; та же строка, что собирает сама Studio (autostart.command), - переключатель в настройках ее узнает
+; При обновлении не пишем: человек мог выключить автозапуск в настройках, и это его выбор
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "LunacyStudio"; ValueData: """{app}\runtime\pythonw.exe"" -I ""{app}\app\studio\main.py"" --no-browser"; Tasks: autostart; Flags: uninsdeletevalue; Check: not IsUpdate
 
 [Run]
 Filename: "{app}\LunacyStudio.exe"; Description: "{cm:LaunchNow}"; Flags: nowait postinstall skipifsilent
-; тихое автообновление: перезапустить без нового окна — открытое окно Studio само переподключится
+; тихое автообновление: перезапустить без нового окна - открытое окно Studio само переподключится
 Filename: "{app}\LunacyStudio.exe"; Parameters: "--no-browser"; Flags: nowait; Check: IsUpdate
 
 [UninstallDelete]
@@ -91,8 +91,8 @@ begin
   Result := ExpandConstant('{param:UPDATE|0}') = '1';
 end;
 
-{ Попросить запущенную Studio закрыться, чтобы файлы не были заняты. False — отказала: идёт запись в клавиатуру
-  (код 2 от main.py). Запись оборвать нельзя, а [InstallDelete] обратно не вернёшь, поэтому останавливаемся здесь. }
+{ Попросить запущенную Studio закрыться, чтобы файлы не были заняты. False - отказала: идет запись в клавиатуру
+  (код 2 от main.py). Запись оборвать нельзя, а [InstallDelete] обратно не вернешь, поэтому останавливаемся здесь }
 function QuitStudio(const Flag: String): Boolean;
 var
   Code: Integer;

@@ -1,7 +1,7 @@
-// LunacyStudio.exe — запускалка установленной программы. Запускает встроенный Python без окна консоли:
+// LunacyStudio.exe - запускалка установленной программы. Запускает встроенный Python без окна консоли:
 //   runtime\pythonw.exe -I app\studio\main.py [аргументы]
-// Аргументы передаются как есть (--no-browser для автозапуска, --quit для установщика).
-// Собирается компилятором C#, который входит в Windows (.NET Framework 4): packaging/build.py.
+// Аргументы передаются как есть (--no-browser для автозапуска, --quit для установщика)
+// Собирается компилятором C#, который входит в Windows (.NET Framework 4): packaging/build_windows.py
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -40,7 +40,7 @@ static class Launcher
             Process p = Process.Start(psi);
             if (Array.IndexOf(args, "--quit") >= 0 || Array.IndexOf(args, "--uninstall") >= 0)
             {
-                if (p.WaitForExit(15000)) return p.ExitCode;   // установщик ждёт, пока Studio закроется, и видит отказ
+                if (p.WaitForExit(15000)) return p.ExitCode;   // установщик ждет, пока Studio закроется, и видит отказ
             }
         }
         catch (Exception e)

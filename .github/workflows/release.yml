@@ -1,6 +1,6 @@
-# Выпуск: тег vX.Y.Z → тесты → установщик и портативный ZIP → выпуск на GitHub с текстом из CHANGELOG.md.
-# Установленные копии Lunacy Studio увидят выпуск и предложат обновиться (studio/updater.py).
-# Сборка идёт без права записи; публикует отдельная задача, в которой чужого кода нет. Действия закреплены по SHA.
+# Выпуск: тег vX.Y.Z → тесты → установщик и портативный ZIP → выпуск на GitHub с текстом из CHANGELOG.md
+# Установленные копии Lunacy Studio увидят выпуск и предложат обновиться (studio/updater.py)
+# Сборка идет без права записи; публикует отдельная задача, в которой чужого кода нет. Действия закреплены по SHA
 name: Release
 
 on:
@@ -17,13 +17,13 @@ jobs:
       PYTHONUTF8: "1"
       LUNACY_NO_UPDATE: "1"
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Версия 7
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # Версия 7
         with:
           python-version: "3.11"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # Версия 7
         with:
           node-version: "22"
 
@@ -36,7 +36,7 @@ jobs:
 
       - name: Тесты
         shell: pwsh
-        run: ./packaging/run-tests.ps1
+        run: python packaging/run_tests.py
 
       - name: Inno Setup
         shell: pwsh
@@ -46,7 +46,7 @@ jobs:
           }
 
       - name: Сборка
-        run: python packaging/build.py
+        run: python packaging/build_windows.py
 
       - name: Текст выпуска из CHANGELOG.md
         shell: pwsh
@@ -54,22 +54,62 @@ jobs:
           $ver = "${{ github.ref_name }}".TrimStart("v")
           python -c "import re,sys; t=open('CHANGELOG.md',encoding='utf-8').read(); m=re.search(r'^## \[' + re.escape(sys.argv[1]) + r'\][^\n]*\n(.*?)(?=^## \[|\Z)', t, re.S | re.M); open('dist/notes.md','w',encoding='utf-8').write((m.group(1).strip() if m else 'Без описания') + '\n\n---\nСкачайте **LunacyStudio-Setup-' + sys.argv[1] + '.exe**. Если программа уже установлена, она обновится сама.')" $ver
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # Версия 7
         with:
-          name: release
+          name: release-windows
           path: dist/
           if-no-files-found: error
           retention-days: 3
 
+  build-macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            arch: arm64
+          - os: macos-15-intel
+            arch: x86_64
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
+      LUNACY_NO_UPDATE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # Версия 7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # Версия 7
+        with:
+          python-version: "3.12"
+          architecture: ${{ matrix.arch == 'x86_64' && 'x64' || matrix.arch }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # Версия 7
+        with:
+          node-version: "22"
+      - name: Зависимости macOS
+        run: python -m pip install -r packaging/requirements_macos.txt
+      - name: Тесты
+        run: python packaging/run_tests.py
+      - name: Сборка приложения
+        run: python packaging/build.py --target macos --arch ${{ matrix.arch }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # Версия 7
+        with:
+          name: release-macos-${{ matrix.arch }}
+          path: |
+            dist/*-macOS-*.zip
+            dist/SHA256SUMS-macOS-*.txt
+          if-no-files-found: error
+          retention-days: 3
+
   publish:
-    needs: build
+    needs: [build, build-macos]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # Версия 8
         with:
-          name: release
+          pattern: release-*
+          merge-multiple: true
           path: dist
 
       - name: Публикация
@@ -78,4 +118,8 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           mv dist/notes.md notes.md
+          cat dist/SHA256SUMS-macOS-*.txt >> dist/SHA256SUMS.txt
+          rm dist/SHA256SUMS-macOS-*.txt
+          printf '\n\nmacOS: **LunacyStudio-%s-macOS-arm64.zip** (Apple Silicon) или **LunacyStudio-%s-macOS-x86_64.zip** (Intel). Распакуйте и перенесите приложение в Applications.\n' "${TAG#v}" "${TAG#v}" >> notes.md
+          (cd dist && sha256sum --check SHA256SUMS.txt)
           gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "Lunacy Studio ${TAG#v}" --notes-file notes.md
