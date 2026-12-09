@@ -146,5 +146,37 @@ with open(s.bak, encoding="utf-8") as f:
     backup = json.load(f)
 check("очистка сохраняет исходный файл в резервной копии", backup == original)
 
+p = fresh()
+with open(p, "w", encoding="utf-8") as f:
+    json.dump({"smart": {"layout_colors": {"ru": [1, 200, 3]}, "layout_flash_seconds": 2.5}}, f)
+s = Store(p)
+check(
+    "свои цвета языка читаются",
+    s.get("smart", "layout_colors", "ru") == [1, 200, 3] and s.error is None,
+)
+check(
+    "недостающие языки получают цвета по умолчанию",
+    s.get("smart", "layout_colors", "en") == [30, 110, 255]
+    and "other" in s.get("smart", "layout_colors"),
+)
+check("длительность читается из файла", s.get("smart", "layout_flash_seconds") == 2.5)
+with open(p, "w", encoding="utf-8") as f:
+    json.dump(
+        {
+            "macros": [{"name": "Текст", "actions": []}],
+            "smart": {"layout_colors": {"ru": [1, 2]}, "layout_flash_seconds": 90},
+        },
+        f,
+    )
+s = Store(p)
+check(
+    "поврежденные параметры сигнала восстановлены",
+    s.get("smart", "layout_colors", "ru") == [255, 70, 30]
+    and s.get("smart", "layout_flash_seconds") == 1.2
+    and "smart.layout_colors" in s.error
+    and "smart.layout_flash_seconds" in s.error,
+)
+check("ошибка сигнала не стирает макросы", s.get("macros")[0]["name"] == "Текст")
+
 print(f"\nитог: {ok} ок, {fail} провалов")
 sys.exit(1 if fail else 0)

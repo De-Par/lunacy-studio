@@ -595,9 +595,18 @@ dialog.dlg.wide { width: min(560px, calc(100vw - 32px)); }
 .demo-strip.hint kbd.lit { animation: hint-lit 3.6s var(--ease) infinite; animation-delay: calc(var(--i) * 40ms); }
 @keyframes hint-mod { 0%, 12% { transform: none; } 18%, 82% { transform: translateY(2px); border-bottom-width: 1px; background: #c6ccd9; } 90%, 100% { transform: none; } }
 @keyframes hint-lit { 0%, 26% { background: #dfe3ec; box-shadow: none; } 34%, 80% { background: color-mix(in srgb, var(--c) 55%, #ffffff); box-shadow: 0 0 12px var(--c); } 90%, 100% { background: #dfe3ec; box-shadow: none; } }
-/* язык: теплая вспышка, пауза, холодная */
-.demo-strip.lang kbd { animation: lang 4.4s var(--ease) infinite; animation-delay: calc(var(--i) * 30ms); }
-@keyframes lang { 0%, 8% { background: #dfe3ec; box-shadow: none; } 14%, 34% { background: #ffc2a8; box-shadow: 0 0 12px #ff5a1e; } 42%, 54% { background: #dfe3ec; box-shadow: none; } 62%, 82% { background: #b8d0ff; box-shadow: 0 0 12px #1e6eff; } 92%, 100% { background: #dfe3ec; box-shadow: none; } }
+/* Сигналы раскладки повторяют выбранные пользователем цвета */
+.layout-options { display: grid; gap: 12px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.layout-options:disabled { opacity: .6; }
+.layout-options .range { margin-inline: 0; }
+.layout-options input[type="color"] { width: 36px; height: 30px; padding: 2px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--ink-0); cursor: pointer; }
+.demo-strip.lang kbd { animation: lang var(--layout-cycle, 5.4s) linear infinite; animation-delay: calc(var(--i) * 30ms); }
+@keyframes lang {
+  0%, 30%, 64%, 100% { background: #dfe3ec; box-shadow: none; }
+  8%, 24% { background: color-mix(in srgb, var(--layout-ru) 55%, #fff); box-shadow: 0 0 12px var(--layout-ru); }
+  40%, 56% { background: color-mix(in srgb, var(--layout-en) 55%, #fff); box-shadow: 0 0 12px var(--layout-en); }
+  72%, 92% { background: color-mix(in srgb, var(--layout-other) 55%, #fff); box-shadow: 0 0 12px var(--layout-other); }
+}
 @media (prefers-reduced-motion: reduce) { :root:not([data-motion="full"]) .demo-strip kbd { animation: none !important; } }
 :root[data-motion="reduce"] .demo-strip kbd { animation: none !important; }
 

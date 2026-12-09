@@ -1,7 +1,7 @@
 """Живые сигналы, таймер и статистика"""
 
 import datetime
-from .. import profiles, keys
+from .. import profiles, keys, layout_flash
 from .lighting import LIGHT_INDICES
 
 
@@ -38,6 +38,13 @@ class SignalService:
             self.engine.timer_start(m)
         return {"ok": True, "timer": self.engine.timer_status()}
 
+    def preview_layout(self, payload):
+        language = payload.get("language")
+        if not isinstance(language, str) or language not in layout_flash.COLORS:
+            raise ValueError("язык: ru, en или other")
+        self.engine.flash_layout(language)
+        return {"ok": True}
+
     def frame(self, q=None):
         return {"overlay": self.engine.overlay, "frame": self.engine.frame_now()}
 
@@ -48,6 +55,13 @@ class SignalService:
         return out
 
     def configure(self, payload):
+        with self.store.lock:
+            result = self._configure(payload)
+        if "layout_flash" in payload and not self.store.get("smart", "layout_flash"):
+            self.engine.cancel_layout_flash()
+        return result
+
+    def _configure(self, payload):
         s = self.store.get("smart")
         for k in ("hints", "layout_flash", "heatmap_count"):
             if k in payload:
@@ -55,6 +69,12 @@ class SignalService:
         if "hint_delay_ms" in payload:
             s["hint_delay_ms"] = profiles.bounded_int(
                 payload["hint_delay_ms"], 0, 2000, "задержка подсказки"
+            )
+        if "layout_colors" in payload:
+            s["layout_colors"].update(layout_flash.validate_colors(payload["layout_colors"]))
+        if "layout_flash_seconds" in payload:
+            s["layout_flash_seconds"] = layout_flash.validate_seconds(
+                payload["layout_flash_seconds"]
             )
         if "software" in payload:
             if payload["software"] not in (None, "heatmap", "ambilight", "load", "solid"):

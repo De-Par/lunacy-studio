@@ -1,4 +1,4 @@
-"""Проверяет переключение живого фона на аппаратные цвета без USB и фоновых потоков"""
+"""Проверяет аппаратные цвета и приоритет живых сигналов без USB и фоновых потоков"""
 
 import pathlib
 import sys
@@ -16,6 +16,8 @@ from fake_keyboard import FakeKeyboard
 from fake_key_watcher import KeyWatcher
 from studio.device import DeviceManager, Offline
 from studio.live import LiveEngine
+from studio.keys import BY_HID
+from studio.layout_flash import language_key
 from studio.services.configuration import ConfigurationService
 from studio.services.lighting import LightingService
 from studio.services.signals import SignalService
@@ -126,6 +128,171 @@ class LightingModeTests(unittest.TestCase):
         self.engine._draw(time.monotonic() + 2)
         self.assertEqual(self.engine.overlay, "сплошной цвет")
         self.assertEqual({tuple(rgb) for rgb in self.engine.frame_now().values()}, {(10, 20, 30)})
+
+    def test_layout_flash_temporarily_overrides_background(self):
+        letter = str(BY_HID[0x04].light_index)
+        for lang, rgb in ((0x0419, [255, 70, 30]), (0x0409, [30, 110, 255])):
+            with self.subTest(lang=lang):
+                now = time.monotonic()
+                with patch("studio.live.time.monotonic", return_value=now):
+                    self.engine.flash_layout(language_key(lang))
+                self.engine._draw(now)
+                self.assertEqual(self.engine.frame_now()[letter], rgb)
+                self.assertTrue(self.engine.overlay.startswith("раскладка "))
+                self.engine._draw(now + 2)
+                self.assertIsNone(self.engine.layout_flash)
+                self.assertEqual(self.engine.overlay, "сплошной цвет")
+
+    def test_custom_layout_colors_and_duration_persist(self):
+        colors = {"ru": [0, 255, 40], "en": [255, 0, 180], "other": [80, 60, 255]}
+        self.signals.configure({"layout_colors": colors, "layout_flash_seconds": 4.5})
+        saved = Store(self.store.path)
+        self.assertEqual(saved.get("smart", "layout_colors"), colors)
+        self.assertEqual(saved.get("smart", "layout_flash_seconds"), 4.5)
+        self.signals.configure({"layout_colors": {"ru": [1, 2, 3]}})
+        self.assertEqual(self.store.get("smart", "layout_colors", "en"), colors["en"])
+        for language in colors:
+            self.engine.flash_layout(language)
+            flash = self.engine.layout_flash
+            self.engine._draw(flash.started)
+            self.assertEqual(
+                self.engine.frame_now()[str(BY_HID[0x04].light_index)],
+                self.store.get("smart", "layout_colors", language),
+            )
+            self.assertIsNotNone(self.engine._layout_flash(flash.started + 4.4))
+            self.assertIsNone(self.engine._layout_flash(flash.started + 4.5))
+
+    def test_invalid_layout_configuration_is_atomic(self):
+        original = self.store.get("smart")
+        for body in (
+            {"layout_colors": []},
+            {"layout_colors": {}},
+            {"layout_colors": {"unknown": [1, 2, 3]}},
+            {"layout_colors": {"ru": [1, 2]}},
+            {"layout_colors": {"en": [256, 2, 3]}},
+            {"layout_colors": {"other": [True, 2, 3]}},
+            {"layout_colors": {"ru": [1.5, 2, 3]}},
+            *(
+                {"layout_flash_seconds": value}
+                for value in (None, True, 0, 0.1, 10.1, "nan", "inf", "text")
+            ),
+            {"layout_colors": {"ru": [1, 2, 3]}, "layout_flash_seconds": 11},
+        ):
+            with self.subTest(body=body):
+                with self.assertRaises(ValueError):
+                    self.signals.configure(body)
+                self.assertEqual(self.store.get("smart"), original)
+
+    def test_latest_flash_replaces_previous_and_uses_snapshot(self):
+        self.engine.flash_layout("ru")
+        first = self.engine.layout_flash
+        self.signals.configure({"layout_colors": {"ru": [1, 2, 3]}, "layout_flash_seconds": 5})
+        self.assertEqual(self.engine.layout_flash, first)
+        self.engine.flash_layout("en")
+        self.assertEqual(self.engine.layout_flash.language, "en")
+        self.assertEqual(self.engine.layout_flash.seconds, 5)
+        self.engine.flash_layout("ru")
+        self.assertEqual(self.engine.layout_flash.rgb, (1, 2, 3))
+
+    def test_flash_restores_hardware_effect_without_saving_or_rewriting_colors(self):
+        self.lighting.apply_effect({"mode": 2, "rgb": [0, 255, 0]})
+        self.engine.flash_layout("ru")
+        flash = self.engine.layout_flash
+        with (
+            patch.object(self.dm.kb, "light_mode") as restore,
+            patch.object(self.dm.kb, "write_user_light") as colors,
+        ):
+            self.engine._draw(flash.started)
+            restore.assert_not_called()
+            self.engine._draw(flash.until)
+            restore.assert_called_once_with(
+                mode=2, rgb=[0, 255, 0], colorful=1, brightness=5, speed=3, direction=0, save=False
+            )
+            self.engine._draw(flash.until + 1)
+            self.assertEqual(restore.call_count, 1)
+            colors.assert_not_called()
+            self.assertIsNone(self.engine.frame_now())
+
+    def test_flash_restores_user_mode_and_retries_after_busy_device(self):
+        self.lighting.apply_colors({"colors": {"1": [50, 20, 200]}, "brightness": 3})
+        self.engine.flash_layout("en")
+        flash = self.engine.layout_flash
+        self.engine._draw(flash.started)
+        with patch.object(self.dm, "try_run", return_value=None):
+            self.engine._draw(flash.until)
+        self.assertTrue(self.engine._layout_restore_pending)
+        with patch.object(self.dm.kb, "user_light_mode") as restore:
+            self.engine._draw(flash.until + 1)
+            restore.assert_called_once_with(brightness=3, save=False)
+        self.assertFalse(self.engine._layout_restore_pending)
+
+    def test_disabling_layout_signal_dismisses_active_flash(self):
+        self.engine.flash_layout("ru")
+        self.engine._draw(time.monotonic())
+        self.signals.configure({"layout_flash": False})
+        self.assertIsNone(self.engine.layout_flash)
+        self.engine._draw(time.monotonic() + 0.1)
+        self.assertEqual(self.engine.overlay, "сплошной цвет")
+
+    def test_layout_flash_takes_priority_over_held_modifiers(self):
+        self.engine.watcher.held = {0xA2}
+        self.engine.watcher.mods_since = time.monotonic() - 2
+        self.engine.flash_layout("ru")
+        self.engine._draw(time.monotonic())
+        self.assertEqual(self.engine.overlay, "раскладка RU")
+
+    def test_language_variants_and_unknown_identifiers(self):
+        for value, expected in (
+            (0x0419, "ru"),
+            (0x0409, "en"),
+            (0x0809, "en"),
+            (0x040C, "other"),
+            (0x12340419, "other"),
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(language_key(value), expected)
+
+    def test_foreground_language_change_uses_saved_signal_settings(self):
+        self.signals.configure({"layout_colors": {"en": [4, 200, 80]}, "layout_flash_seconds": 2.3})
+        with patch("studio.live.platform_api.foreground", return_value=("editor", 0x0419)):
+            self.engine._read_foreground(self.store.get("smart"))
+            self.assertIsNone(self.engine.layout_flash)
+        with patch("studio.live.platform_api.foreground", return_value=("editor", 0x0409)):
+            self.engine._read_foreground(self.store.get("smart"))
+            flash = self.engine.layout_flash
+            self.assertEqual(flash.rgb, (4, 200, 80))
+            self.assertEqual(flash.seconds, 2.3)
+            self.engine._read_foreground(self.store.get("smart"))
+            self.assertIs(self.engine.layout_flash, flash)
+        self.signals.configure({"layout_flash": False})
+        with patch("studio.live.platform_api.foreground", return_value=("editor", 0x0419)):
+            self.engine._read_foreground(self.store.get("smart"))
+            self.assertIsNone(self.engine.layout_flash)
+
+    def test_timer_overrides_background_and_key_only_dismisses_finished_timer(self):
+        self.signals.timer({"minutes": 1})
+        start = self.engine.timer["start"]
+        self.engine._on_key(0x41)
+        self.assertTrue(self.engine.timer_status()["running"])
+        self.engine._draw(start + 0.1)
+        self.assertTrue(self.engine.overlay.startswith("таймер"))
+        with patch("studio.live.time.monotonic", return_value=start + 61):
+            self.engine._draw(start + 61)
+            self.assertTrue(self.engine.timer_status()["ringing"])
+            self.assertEqual(self.engine.overlay, "таймер: время вышло")
+            self.engine._on_key(0x41)
+            self.assertFalse(self.engine.timer_status()["ringing"])
+            self.engine._draw(start + 61)
+            self.assertEqual(self.engine.overlay, "сплошной цвет")
+
+    def test_timer_can_be_cancelled_and_expired_signal_stops_itself(self):
+        self.signals.timer({"minutes": 1})
+        self.signals.timer({"cancel": True})
+        self.assertIsNone(self.engine.timer)
+        self.signals.timer({"minutes": 1})
+        self.engine._draw(self.engine.timer["start"] + 182)
+        self.assertIsNone(self.engine.timer)
+        self.assertEqual(self.engine.overlay, "сплошной цвет")
 
 
 if __name__ == "__main__":

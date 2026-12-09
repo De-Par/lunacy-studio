@@ -203,6 +203,37 @@ check(
 )
 time.sleep(1.4)
 
+colors = {"ru": [17, 231, 96], "en": [220, 30, 180], "other": [80, 60, 255]}
+call("/api/smart", {"layout_colors": colors, "layout_flash_seconds": 0.6})
+smart = call("/api/state")["profile"]["smart"]
+check(
+    "цвета языков и длительность сохранены",
+    smart["layout_colors"] == colors and smart["layout_flash_seconds"] == 0.6,
+)
+check(
+    "неверный цвет языка отклонен",
+    (err("/api/smart", {"layout_colors": {"ru": [256, 1, 2]}}) or (0,))[0] == 400,
+)
+check(
+    "длительность больше 10 секунд отклонена",
+    (err("/api/smart", {"layout_flash_seconds": 11}) or (0,))[0] == 400,
+)
+check(
+    "неизвестный язык отклонен",
+    (err("/api/live/layout", {"language": "unknown"}) or (0,))[0] == 400,
+)
+call("/api/live/layout", {"language": "ru"})
+time.sleep(0.2)
+frame = call("/api/live/frame")
+letter = next(key["light_index"] for key in call("/api/state")["keys"] if key["hid"] == 0x04)
+check(
+    "проверка раскладки использует выбранный цвет",
+    frame["overlay"] == "раскладка RU" and frame["frame"].get(str(letter)) == colors["ru"],
+)
+time.sleep(0.5)
+check("после заданной длительности сигнал снят", overlay()["overlay"] is None)
+call("/api/smart", ORIG["smart"])
+
 r = call("/api/timer", {"minutes": 1})
 time.sleep(0.5)
 lv = overlay()

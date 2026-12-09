@@ -85,6 +85,7 @@ def bind_routes(app):
             "/api/factory": app.profiles.reset_factory,
             "/api/screen/upload_builtin": app.screen.upload_builtin,
             "/api/live/flash": app.signals.flash,
+            "/api/live/layout": app.signals.preview_layout,
             "/api/timer": app.signals.timer,
             "/api/screen/graphics/write": app.screen.write_graphics,
             "/api/experimental": app.system.experimental,

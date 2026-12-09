@@ -8,6 +8,7 @@ import shutil
 import datetime
 
 from .paths import data_dir
+from . import layout_flash
 
 DATA_DIR = data_dir()
 PROFILE_PATH = os.path.join(DATA_DIR, "profile.json")
@@ -35,6 +36,8 @@ DEFAULT = {
         "hints": True,
         "hint_delay_ms": 350,
         "layout_flash": True,
+        "layout_colors": layout_flash.COLORS,
+        "layout_flash_seconds": layout_flash.SECONDS,
         "heatmap_count": False,
         "software": None,  # Режим: None | "heatmap" | "ambilight" | "load" | "solid"
         "solid_rgb": [40, 0, 120],
@@ -125,6 +128,15 @@ class Store:
                 data["keymap"][layer] = {}
         if not isinstance(data["macros"], list):
             return False
+        for field, validate in (
+            ("layout_colors", layout_flash.validate_colors),
+            ("layout_flash_seconds", layout_flash.validate_seconds),
+        ):
+            try:
+                data["smart"][field] = validate(data["smart"][field])
+            except ValueError:
+                bad.append(f"smart.{field}")
+                data["smart"][field] = copy.deepcopy(DEFAULT["smart"][field])
         self.data = data
         if bad:
             self.error = f"в файле настроек испорчены поля {', '.join(bad)} — для них взяты значения по умолчанию"

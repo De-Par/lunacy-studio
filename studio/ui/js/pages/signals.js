@@ -1,7 +1,7 @@
 // Раздел «Сигналы»: клавиатура подсказывает и сообщает, не отвлекая
 // Подсказчик горячих клавиш, индикатор раскладки, фокус-таймер, тепловая карта
 // Все это рисует сервис поверх подсветки, пока он запущен
-import { $, $$, esc, on, fmt, hex, keepFocus, fresh } from "../core/dom.js";
+import { $, $$, esc, on, fmt, hex, rgb, keepFocus, fresh } from "../core/dom.js";
 import { icon } from "../core/icons.js";
 import { store, local, on as onTopic } from "../core/store.js";
 import { post } from "../core/api.js";
@@ -252,35 +252,28 @@ function renderCards() {
       <span class="msg" data-msg="hints"></span>
     </div></section>
 
-    <section class="panel"><div class="panel-body stack">
-      <div class="row between"><h2>Язык ввода</h2><label class="toggle"><input type="checkbox" data-smart="layout_flash" aria-label="Вспышка при смене языка" ${sm.layout_flash ? "checked" : ""}><i></i></label></div>
-      <p class="muted">При смене языка буквы вспыхивают: русская — тёплым, английская — холодным.</p>
-      ${strip(LANG_DEMO, `lang${sm.layout_flash ? "" : " off"}`, "Пример: буквы вспыхивают тёплым, потом холодным")}
-      <div class="row"><button class="btn small" data-a="flash-ru"><i class="dot" style="background:#ff461e"></i>Показать RU</button><button class="btn small" data-a="flash-en"><i class="dot" style="background:#1e6eff"></i>Показать EN</button>
-        <span class="msg" data-msg="layout_flash"></span></div>
-    </div></section>
-
+    <section class="panel" id="layoutCard"></section>
 
     <section class="panel" id="timerCard"></section>`;
   const cards = $("#sigCards", v.root);
   const hd = $("#hintDelay", cards);
   hd.oninput = () => { $("#hdV", cards).textContent = hd.value + " мс"; hd.style.setProperty("--p", hd.value / 10 + "%"); };
   hd.onchange = () => setSmart("hint_delay_ms", +hd.value);
-  renderTimer();
+  renderLayout(); renderTimer();
 }
 
 async function setSmart(key, val, inp) {
   const msg = $(`[data-msg="${key}"]`, v.root) || $(`[data-msg="hints"]`, v.root);
   const r = await act(null, msg, async () => { await post("/api/smart", { [key]: val }); return { message: "Сохранено" }; });
-  if (r) { store.server.profile.smart[key] = val; if (key === "hints") renderCards(); }
+  if (r) { store.server.profile.smart[key] = val; if (key === "hints") renderCards(); if (key === "layout_flash") renderLayout(); }
   else if (inp) inp.checked = !val;
 }
 
 async function cardAction(a, b) {
-  const letters = keys().filter((k) => k.hid >= 0x04 && k.hid <= 0x1d).map((k) => k.light_index);
   switch (a) {
-    case "flash-ru": return flashKeys(letters, [255, 70, 30], 1.2);
-    case "flash-en": return flashKeys(letters, [30, 110, 255], 1.2);
+    case "layout-preview":
+      if (!store.status?.connected) return toast("Клавиатура не подключена");
+      return act(b, $('[data-msg="layout_flash"]', v.root), () => post("/api/live/layout", { language: b.dataset.language }), { ok: "Сигнал показан" });
     case "timer-start": return act(b, $("#timerMsg", v.root), async () => { const r = await post("/api/timer", { minutes: v.timerMin }); store.status && (store.status.timer = r.timer); renderTimer(); return { message: `Таймер на ${v.timerMin} мин` }; }, { busy: "Запускаю…" });
     case "timer-cancel": return act(b, $("#timerMsg", v.root), async () => { const r = await post("/api/timer", { cancel: true }); store.status && (store.status.timer = r.timer); renderTimer(); return { message: "Таймер остановлен" }; }, { busy: "Останавливаю…" });
     case "heat-live": {
@@ -298,6 +291,61 @@ async function cardAction(a, b) {
         renderHeat(); return { message: "Обнулено" };
       }, { busy: "Обнуляю…" });
     }
+  }
+}
+
+const LANGUAGES = [["ru", "Русский", "RU"], ["en", "Английский", "EN"], ["other", "Другие языки", "Другой"]];
+
+function renderLayout() {
+  if (!v) return;
+  keepFocus(() => $("#layoutCard", v.root), () => {
+    const box = fresh($("#layoutCard", v.root)), sm = store.server.profile.smart;
+    box.innerHTML = `<div class="panel-body stack">
+      <div class="row between"><h2>Язык ввода</h2><label class="toggle"><input type="checkbox" data-smart="layout_flash" aria-label="Вспышка при смене языка" ${sm.layout_flash ? "checked" : ""}><i></i></label></div>
+      <p class="muted">При смене языка буквы загораются выбранным цветом, затем возвращается основная подсветка. Настройки сохраняются автоматически.</p>
+      <div id="layoutDemo" style="--layout-ru:${hex(sm.layout_colors.ru)};--layout-en:${hex(sm.layout_colors.en)};--layout-other:${hex(sm.layout_colors.other)};--layout-cycle:${(sm.layout_flash_seconds + .6) * 3}s">
+        ${strip(LANG_DEMO, `lang${sm.layout_flash ? "" : " off"}`, "Пример: выбранные цвета русского, английского и других языков")}</div>
+      <fieldset class="layout-options" id="layoutOptions" aria-label="Цвета и длительность сигнала">
+        ${LANGUAGES.map(([language, title, label]) => `<div class="row between">
+          <label for="layout-${language}">${title}</label>
+          <div class="row"><input type="color" id="layout-${language}" data-layout-color="${language}" value="${hex(sm.layout_colors[language])}" aria-label="Цвет: ${title}">
+            <button class="btn small" data-a="layout-preview" data-language="${language}">Показать ${label}</button></div>
+        </div>`).join("")}
+        <div class="ctl-row"><div class="row between"><label for="layoutDuration">Длительность вспышки</label><output class="annot num" id="layoutDurationValue" for="layoutDuration">${fmt.ms(sm.layout_flash_seconds * 1000)}</output></div>
+          <input class="range" type="range" id="layoutDuration" min="0.2" max="10" step="0.1" value="${sm.layout_flash_seconds}" style="--p:${(sm.layout_flash_seconds - .2) / 9.8 * 100}%">
+          <p class="note">От 0,2 до 10 секунд. Новая смена языка сразу заменяет предыдущий сигнал.</p></div>
+      </fieldset>
+      <span class="msg" data-msg="layout_flash" role="status"></span>
+    </div>`;
+    on(box, "change", "[data-layout-color]", (e, input) => saveLayout({ layout_colors: { [input.dataset.layoutColor]: rgb(input.value) } }));
+    const duration = $("#layoutDuration", box);
+    duration.oninput = () => { $("#layoutDurationValue", box).textContent = fmt.ms(+duration.value * 1000); duration.style.setProperty("--p", (+duration.value - .2) / 9.8 * 100 + "%"); };
+    duration.onchange = () => saveLayout({ layout_flash_seconds: +duration.value });
+  });
+}
+
+async function saveLayout(patch) {
+  const current = v, options = $("#layoutOptions", current.root);
+  options.disabled = true;
+  const result = await act(null, $('[data-msg="layout_flash"]', current.root), async () => {
+    await post("/api/smart", patch);
+    return { message: "Сохранено" };
+  });
+  if (result) {
+    const smart = store.server.profile.smart;
+    if (patch.layout_colors) Object.assign(smart.layout_colors, patch.layout_colors);
+    if (patch.layout_flash_seconds != null) smart.layout_flash_seconds = patch.layout_flash_seconds;
+  }
+  if (v !== current) return;
+  if (result) {
+    renderLayout();
+    setMsg($('[data-msg="layout_flash"]', current.root), "Сохранено", "ok");
+  } else {
+    const smart = store.server.profile.smart;
+    for (const [language] of LANGUAGES) $("#layout-" + language, current.root).value = hex(smart.layout_colors[language]);
+    $("#layoutDuration", current.root).value = smart.layout_flash_seconds;
+    $("#layoutDuration", current.root).oninput();
+    options.disabled = false;
   }
 }
 

@@ -15,6 +15,7 @@ from .platforms import api as platform_api, stats as system_stats
 from .live_screen import LiveScreen
 from .combos import Combos
 from .paths import IS_MACOS
+from .layout_flash import LayoutFlash, LABELS, language_key
 
 log = logging.getLogger("live")
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -87,7 +88,8 @@ class LiveEngine:
         self.fg_exe, self.lang = "", 0
         self.overlay = None  # что сейчас рисуется (для интерфейса)
         self._ov = None  # подпись кадра, пока он считается
-        self.flashes = []  # [(до, kind, данные)]
+        self.layout_flash = None
+        self._layout_restore_pending = False
         self._flash_lock = threading.Lock()
         self.preview = None  # (до, кадр, подпись) - превью и вспышки из интерфейса
         self._lighting_lock = threading.RLock()
@@ -119,6 +121,22 @@ class LiveEngine:
             self.preview = None
             self._last_frame = None
             self.overlay = None
+            self._layout_restore_pending = False
+
+    def flash_layout(self, language):
+        smart = self.store.get("smart")
+        flash = LayoutFlash(
+            language,
+            tuple(smart["layout_colors"][language]),
+            time.monotonic(),
+            smart["layout_flash_seconds"],
+        )
+        with self._flash_lock:
+            self.layout_flash = flash
+
+    def cancel_layout_flash(self):
+        with self._flash_lock:
+            self.layout_flash = None
 
     # фокус-таймер
     def timer_start(self, minutes):
@@ -199,24 +217,42 @@ class LiveEngine:
         self._ov = f"подсказки {combo} · {self.hotkeys.app_for(self.fg_exe) or 'общие'}"
         return frame
 
-    def _flash(self, now):
+    def _layout_flash(self, now):
         with self._flash_lock:
-            self.flashes = [f for f in self.flashes if f[0] > now]
-        if not self.flashes:
-            return None
-        until, kind, data = self.flashes[-1]
-        t = max(0.0, (until - now))
-        if kind == "layout":
-            c = (255, 70, 30) if data == 0x0419 else (30, 110, 255)
-            k = min(1.0, t / 0.4)
-            letters = {K.BY_HID[h].light_index for h in range(0x04, 0x1E) if h in K.BY_HID}
-            frame = {
-                key.light_index: scale(c, k if key.light_index in letters else k * 0.15)
-                for key in K.KEYS
-            }
-            self._ov = "раскладка " + ("RU" if data == 0x0419 else "EN")
-            return frame
-        return None
+            flash = self.layout_flash
+            if flash is None:
+                return None
+            if flash.until <= now:
+                self.layout_flash = None
+                return None
+        k = min(1.0, (flash.until - now) / min(0.3, flash.seconds / 3))
+        letters = {K.BY_HID[h].light_index for h in range(0x04, 0x1E) if h in K.BY_HID}
+        frame = {
+            key.light_index: scale(flash.rgb, k if key.light_index in letters else k * 0.15)
+            for key in K.KEYS
+        }
+        self._ov = "раскладка " + LABELS[flash.language]
+        return frame
+
+    def _restore_hardware_lighting(self):
+        """Снимает последний живой кадр без сохранения во флеш и повторной записи цветов"""
+        lighting = self.store.get("lighting")
+
+        def restore(kb):
+            if lighting["kind"] == "user":
+                kb.user_light_mode(brightness=lighting["user_brightness"], save=False)
+            else:
+                kb.light_mode(
+                    **{
+                        key: lighting[key]
+                        for key in ("mode", "rgb", "colorful", "brightness", "speed", "direction")
+                    },
+                    save=False,
+                )
+            return True
+
+        if self.dm.try_run(restore):
+            self._layout_restore_pending = False
 
     def _software(self, smart, now):
         mode = smart.get("software")
@@ -278,6 +314,12 @@ class LiveEngine:
         return frame
 
     # цикл
+    def _read_foreground(self, smart):
+        exe, lang = platform_api.foreground()
+        if lang and self.lang and lang != self.lang and smart.get("layout_flash"):
+            self.flash_layout(language_key(lang))
+        self.fg_exe, self.lang = exe, lang or self.lang
+
     def _loop(self):
         last_fg = 0.0
         frames, t_fps = 0, time.monotonic()
@@ -287,11 +329,7 @@ class LiveEngine:
             try:
                 if now - last_fg > 0.25:
                     last_fg = now
-                    exe, lang = platform_api.foreground()
-                    if lang and self.lang and lang != self.lang and smart.get("layout_flash"):
-                        with self._flash_lock:
-                            self.flashes.append((now + 1.2, "layout", lang))
-                    self.fg_exe, self.lang = exe, lang or self.lang
+                    self._read_foreground(smart)
                 if self.watcher.counting:
                     self._merge_counts()
                 self.watcher.counting = bool(smart.get("heatmap_count"))
@@ -317,19 +355,23 @@ class LiveEngine:
         with self._lighting_lock:
             smart = self.store.get("smart")
             self._ov = None
+            layout_frame = None
             if self.preview and self.preview[0] > now:
                 frame, self._ov = self.preview[1], self.preview[2]
             else:
                 self.preview = None
+                layout_frame = self._layout_flash(now)
                 frame = (
-                    self._hints(smart)
-                    or self._flash(now)
+                    layout_frame
+                    or self._hints(smart)
                     or self._timer(now)
                     or self._software(smart, now)
                 )
             self.overlay = self._ov
             if frame is None:
                 self._last_frame = None
+                if self._layout_restore_pending:
+                    self._restore_hardware_lighting()
                 return 0
             try:
                 k = max(0.0, min(1.0, float(smart.get("brightness", 1.0))))
@@ -341,6 +383,8 @@ class LiveEngine:
             if frame != self._last_frame or now - self._last_sent > KEEPALIVE:
                 if self.dm.try_run(lambda kb: kb.live(frame)) is not None:
                     self._last_frame, self._last_sent = frame, now
+                    if layout_frame is not None:
+                        self._layout_restore_pending = True
                     return 1
             return 0
 

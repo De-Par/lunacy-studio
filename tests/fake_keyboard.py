@@ -84,7 +84,8 @@ class FakeKeyboard:
             self._log("end")
 
     def live(self, colors, n_blocks=8):
-        pass  # кадры живой подсветки идут 10 раз в секунду, в журнал не пишем
+        # Подтверждаем прием кадра, но не засоряем журнал десятью кадрами в секунду
+        return bytes([0x04, 0x20, 0, 1]) + bytes(60)
 
     def upload(self, slot, frames, delays, count_minus_one=False, progress=None):
         self._log("upload", slot, len(frames))
