@@ -1,4 +1,4 @@
-// Иконки «Обсерватории»: линия 1.25 на сетке 20×20, currentColor. Свои, чтобы всё было в одном почерке.
+// Иконки «Обсерватории»: линия 1.25 на сетке 20×20, currentColor. Свои, чтобы все было в одном почерке
 const P = {
   moon: '<path d="M13.6 3.2a7 7 0 1 0 3.2 11.4 6 6 0 0 1-3.2-11.4Z"/>',
   keys: '<rect x="2.5" y="5" width="15" height="10" rx="1.5"/><path d="M5.5 8h1M8.5 8h1M11.5 8h1M14 8h.5M5.5 10.5h1M8.5 10.5h1M11.5 10.5h1M14 10.5h.5M7 12.8h6"/>',
@@ -81,13 +81,13 @@ export function icon(name, cls = "") {
 
 export const ICONS = Object.keys(P);
 
-// Фаза луны k из 0..n-1: 0 — новолуние (только контур), n-1 — полнолуние.
+// Фаза луны k из 0..n-1: 0 - новолуние (только контур), n-1 - полнолуние
 export function moonPhase(k, n = 6, size = 22) {
   const r = size / 2 - 1.5, c = size / 2, f = k / (n - 1);
   let lit = "";
   if (f >= 1) lit = `<circle cx="${c}" cy="${c}" r="${r}" fill="currentColor"/>`;
   else if (f > 0) {
-    // освещённая правая часть: полуокружность + эллипс терминатора
+    // освещенная правая часть: полуокружность + эллипс терминатора
     const ex = Math.abs(1 - 2 * f) * r, sweep = f < .5 ? 0 : 1;
     lit = `<path d="M${c} ${c - r} A${r} ${r} 0 0 1 ${c} ${c + r} A${ex} ${r} 0 0 ${sweep} ${c} ${c - r}Z" fill="currentColor"/>`;
   }

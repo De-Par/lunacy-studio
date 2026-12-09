@@ -1,4 +1,4 @@
-/* Обсерватория: токены визуальной системы. */
+/* Обсерватория: токены визуальной системы */
 @font-face { font-family: "Inter"; src: url("../fonts/Inter-Regular.otf") format("opentype"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Inter"; src: url("../fonts/Inter-SemiBold.otf") format("opentype"); font-weight: 600; font-display: swap; }
 
@@ -16,7 +16,7 @@
   --line-soft: rgba(196, 207, 232, .08);
   --line-strong: rgba(196, 207, 232, .32);
 
-  --silver: #d3dbec;         /* основной текст — полным светом, а не серым */
+  --silver: #d3dbec;         /* основной текст - полным светом, а не серым */
   --silver-bright: #f2f5fb;
   --silver-dim: #9ea9c6;     /* пояснения */
   --silver-faint: #78839f;   /* только второстепенные пометки */

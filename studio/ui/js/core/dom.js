@@ -1,4 +1,4 @@
-// Небольшие помощники DOM. Разметка собирается шаблонными строками, всё внешнее экранируется через esc().
+// Небольшие помощники DOM. Разметка собирается шаблонными строками, все внешнее экранируется через esc()
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 
@@ -30,11 +30,11 @@ export const fmt = {
   plural: (n, one, few, many) => { const a = Math.abs(n) % 100, b = a % 10; return a > 10 && a < 20 ? many : b > 1 && b < 5 ? few : b === 1 ? one : many; },
 };
 
-// Тот же элемент без обработчиков: для контейнеров, которые перерисовываются целиком и вешают делегирование заново.
+// Тот же элемент без обработчиков: для контейнеров, которые перерисовываются целиком и вешают делегирование заново
 export function fresh(el) { const n = el.cloneNode(false); el.replaceWith(n); return n; }
 
-// Перерисовать кусок разметки, не потеряв фокус клавиатуры: тот же элемент ищется по id или первому data-атрибуту.
-// root — элемент или функция, которая его находит (если fn заменяет сам контейнер).
+// Перерисовать кусок разметки, не потеряв фокус клавиатуры: тот же элемент ищется по id или первому data-атрибуту
+// root - элемент или функция, которая его находит (если fn заменяет сам контейнер)
 export function keepFocus(rootOf, fn) {
   const get = typeof rootOf === "function" ? rootOf : () => rootOf;
   const root = get(), a = document.activeElement;
@@ -57,9 +57,9 @@ export const reduceMotion = () =>
   document.documentElement.dataset.motion === "reduce" ||
   (document.documentElement.dataset.motion !== "full" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
-// Плавная смена DOM через View Transitions, если браузер умеет и движение не выключено.
-// В скрытом окне браузер пропускает переход — тогда меняем DOM сразу, чтобы раздел точно смонтировался.
-// Если окно не рисуется (перекрыто, панель свёрнута), браузер не вызовет обновление вовсе: через 600 мс делаем его сами.
+// Плавная смена DOM через View Transitions, если браузер умеет и движение не выключено
+// В скрытом окне браузер пропускает переход - тогда меняем DOM сразу, чтобы раздел точно смонтировался
+// Если окно не рисуется (перекрыто, панель свернута), браузер не вызовет обновление вовсе: через 600 мс делаем его сами
 export function transition(update) {
   let ran = false;
   const run = () => { if (!ran) { ran = true; update(); } };

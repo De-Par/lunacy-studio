@@ -1,5 +1,5 @@
-/* ---------- кнопки ---------- */
-/* Иерархия: золотая заливка — главное действие экрана; обычная — поднятый тон; quiet — как ссылка. Рамок нет. */
+/* кнопки */
+/* Иерархия: золотая заливка - главное действие экрана; обычная - поднятый тон; quiet - как ссылка. Рамок нет */
 .btn {
   --bg: var(--ink-3); --bd: transparent; --fg: var(--silver-bright);
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -30,7 +30,7 @@
 .btn .kbd { font: 500 11px/1 var(--font-note); letter-spacing: .04em; opacity: .7; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---------- поля ---------- */
+/* поля */
 .field { display: grid; gap: 8px; }
 .field > label, .field > .label { font: 500 13px/18px var(--font-ui); color: var(--silver); }
 .input, .select, .textarea {
@@ -48,8 +48,8 @@
 .select option { background: var(--ink-2); }
 .input.num { width: 84px; font-family: var(--font-note); }
 
-/* ---------- сегменты и вкладки ---------- */
-/* Выбранный сегмент — золото на подсвеченном фоне: видно с первого взгляда, что выбрано. */
+/* сегменты и вкладки */
+/* Выбранный сегмент - золото на подсвеченном фоне: видно с первого взгляда, что выбрано */
 .seg { display: inline-flex; padding: 3px; gap: 3px; border-radius: calc(var(--r-ctl) + 3px); background: var(--ink-0); }
 .seg button {
   height: 32px; padding: 0 13px; border: 0; border-radius: var(--r-ctl); background: transparent;
@@ -72,7 +72,7 @@
 .tabs button[aria-selected="true"] { color: var(--silver-bright); }
 .tabs button[aria-selected="true"]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; border-radius: 1px; background: var(--gold); }
 
-/* ---------- тумблер: круглый и однозначный — выключен серым, включён золотом ---------- */
+/* тумблер: круглый и однозначный - выключен серым, включен золотом */
 .toggle { position: relative; display: inline-flex; flex: none; width: 44px; height: 26px; cursor: pointer; }
 .toggle input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
 .toggle i {
@@ -94,7 +94,7 @@
 .check input:checked { background: var(--gold); border-color: var(--gold); }
 .check input:checked::after { content: ""; width: 8px; height: 4px; border: 1.6px solid #1a1408; border-top: 0; border-right: 0; transform: translateY(-1px) rotate(-45deg); }
 
-/* ---------- ползунок со штрихами ---------- */
+/* ползунок со штрихами */
 .range { --p: 50%; appearance: none; width: 100%; height: 26px; background: transparent; cursor: pointer; }
 .range::-webkit-slider-runnable-track {
   height: 6px; border-radius: 3px;
@@ -111,8 +111,8 @@
 .ticks span { width: 1px; height: 5px; background: var(--line-strong); }
 .ticks.labels span { width: auto; height: auto; background: none; font: 500 10.5px/12px var(--font-note); color: var(--silver-faint); }
 
-/* ---------- панели ---------- */
-.panel { background: rgba(15, 22, 40, .8); border-radius: var(--r-panel); box-shadow: inset 0 1px 0 rgba(196, 207, 232, .05); }   /* полупрозрачная: небо проступает, без размытия — оно пересчитывалось бы каждый кадр */
+/* панели */
+.panel { background: rgba(15, 22, 40, .8); border-radius: var(--r-panel); box-shadow: inset 0 1px 0 rgba(196, 207, 232, .05); }   /* полупрозрачная: небо проступает, без размытия - оно пересчитывалось бы каждый кадр */
 .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 22px 0; }
 .panel-body { padding: 20px 22px 22px; }
 .divider { height: 1px; background: var(--line-soft); margin: 18px 0; }
@@ -121,13 +121,13 @@
 .stack { display: grid; gap: 14px; }
 .stack.tight { gap: 6px; }
 
-/* ---------- сообщения у действия ---------- */
+/* сообщения у действия */
 .msg { min-height: 18px; font: 13px/19px var(--font-ui); color: var(--silver-dim); }
 .msg.ok { color: var(--ok); }
 .msg.err { color: var(--danger); }
 .msg.info { color: var(--silver); }
 
-/* ---------- плашки-метки (прямоугольные, не таблетки) ---------- */
+/* плашки-метки (прямоугольные, не таблетки) */
 .tag {
   display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px; border-radius: 6px;
   background: var(--ink-3); color: var(--silver); font: 600 12px/1 var(--font-ui); white-space: nowrap;
@@ -136,7 +136,7 @@
 .tag.ok { color: var(--ok); background: rgba(143, 211, 181, .12); }
 .tag.warn { color: var(--warn); background: rgba(230, 181, 110, .13); }
 
-/* ---------- тосты ---------- */
+/* тосты */
 .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 60; display: grid; gap: 8px; width: min(380px, calc(100vw - 40px)); }
 .toast {
   display: flex; align-items: flex-start; gap: 12px; padding: 12px 14px; border-radius: var(--r-panel);
@@ -152,7 +152,7 @@
 @keyframes toast-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(6px); } }
 
-/* ---------- диалоги ---------- */
+/* диалоги */
 dialog.dlg {
   width: min(480px, calc(100vw - 32px)); padding: 0; border-radius: var(--r-panel);
   background: var(--ink-2); border: 1px solid var(--line); color: var(--silver);
@@ -168,7 +168,7 @@ dialog.dlg[open] { animation: dlg-in var(--t-mid) var(--ease); }
 .dlg-body pre { margin: 0; max-height: 220px; overflow: auto; padding: 10px; border-radius: 6px; background: var(--ink-0); border: 1px solid var(--line); font: 12px/17px Consolas, "Cascadia Mono", monospace; color: var(--silver); white-space: pre-wrap; }
 .dlg-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 22px 20px; }
 
-/* ---------- палитра команд ---------- */
+/* палитра команд */
 dialog.palette { width: min(560px, calc(100vw - 32px)); margin-top: 14vh; padding: 0; border-radius: 12px; background: var(--ink-2); border: 1px solid var(--line-strong); color: var(--silver); box-shadow: 0 24px 80px rgba(0, 0, 0, .6); }
 dialog.palette::backdrop { background: rgba(3, 6, 12, .55); }
 .palette input { width: 100%; height: 48px; padding: 0 18px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--silver-bright); font-size: 15px; }
@@ -179,11 +179,11 @@ dialog.palette::backdrop { background: rgba(3, 6, 12, .55); }
 .palette li[aria-selected="true"] { background: var(--ink-3); color: var(--silver-bright); }
 .palette .empty { padding: 18px; color: var(--silver-dim); }
 
-/* ---------- прогресс ---------- */
+/* прогресс */
 .progress { height: 4px; border-radius: 2px; background: var(--ink-4); overflow: hidden; }
 .progress > i { display: block; height: 100%; width: 0; background: var(--gold); transition: width var(--t-slow) var(--ease); }
 
-/* ---------- всплывающие подсказки ---------- */
+/* всплывающие подсказки */
 [data-tip] { position: relative; }
 .tip {
   position: fixed; z-index: 70; max-width: 260px; padding: 7px 9px; border-radius: 6px; pointer-events: none;
@@ -191,7 +191,7 @@ dialog.palette::backdrop { background: rgba(3, 6, 12, .55); }
   animation: toast-in var(--t-fast) var(--ease);
 }
 
-/* ---------- пустые состояния ---------- */
+/* пустые состояния */
 .empty-state { display: grid; justify-items: start; gap: 10px; padding: 18px 0; }
 .empty-state .orn { width: 72px; height: 72px; opacity: .9; }
 .empty-state p { max-width: 36ch; color: var(--silver-dim); }

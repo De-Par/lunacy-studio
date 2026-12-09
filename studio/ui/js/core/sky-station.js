@@ -1,8 +1,8 @@
-// Наземная станция на краю неба — фон, нарисованный набором anatomy (изометрия, четыре тона по граням).
+// Наземная станция на краю неба - фон, нарисованный набором anatomy (изометрия, четыре тона по граням)
 // Площадка с линейкой и табличкой, радиотелескоп на поворотной опоре с облучателем на треноге, малая антенна,
-// две стойки аппаратуры с огнями, мачта с маяком; по кабелям бегут импульсы, от облучателя вверх уходят кольца.
-// Геометрия считается один раз; движение — только CSS (поток штрихов, пульс огней, кольца), композитор и чуть
-// перерисовки на трёх коротких кабелях. Цвета — тема .iso-sky в core/iso-theme.js.
+// две стойки аппаратуры с огнями, мачта с маяком; по кабелям бегут импульсы, от облучателя вверх уходят кольца
+// Геометрия считается один раз; движение - только CSS (поток штрихов, пульс огней, кольца), композитор и чуть
+// перерисовки на трех коротких кабелях. Цвета - тема .iso-sky в core/iso-theme.js
 import * as k from "../../vendor/anatomy/iso-kit.js";
 
 const W = 1000, H = 620;
@@ -24,7 +24,7 @@ export function stationSvg() {
   const D = (p, o) => k.dotsSvg(p, o);
   const out = [];
 
-  // поле точек вокруг площадки: гаснет к краям, как сетка на тёмной земле
+  // поле точек вокруг площадки: гаснет к краям, как сетка на темной земле
   const grid = [];
   for (let gx = PAD.x - 60; gx <= PAD.x + PAD.w + 60; gx += 12) for (let gy = PAD.y - 40; gy <= PAD.y + PAD.d + 40; gy += 12) {
     if (gx > PAD.x - 4 && gx < PAD.x + PAD.w + 4 && gy > PAD.y - 4 && gy < PAD.y + PAD.d + 4) continue;
@@ -56,7 +56,7 @@ export function stationSvg() {
   out.push(cable([[RACK_B.x + 15, RACK_B.y + RACK_B.d, 0.3], [RACK_B.x + 15, 40, 0.3], [SMALL[0] + 4, 40, 0.3], [SMALL[0] + 4, SMALL[1] - 9, 0.3]], true));
   out.push(cable([[DISH[0] + 18, DISH[1] - 6, 0.3], [MAST[0] - 4, DISH[1] - 6, 0.3], [MAST[0] - 4, MAST[1] + 6, 0.3]], true));
 
-  // предметы — сзади вперёд по глубине основания
+  // предметы - сзади вперед по глубине основания
   const items = [
     { at: [RACK_A.x + RACK_A.w / 2, RACK_A.y + RACK_A.d / 2], draw: () => rack(RACK_A, RACK_A_H, 5) },
     { at: [RACK_B.x + RACK_B.w / 2, RACK_B.y + RACK_B.d / 2], draw: () => rack(RACK_B, RACK_B_H, 3) },
@@ -76,7 +76,7 @@ export function stationSvg() {
       const z = h - 7 - r * ((h - 10) / rows);
       o.push(L(k.segment([plan.x + 2, fy, z - 2.6], [plan.x + plan.w - 2, fy, z - 2.6], P), { tone: "faint" }));   // шов блока
       o.push(D([at([plan.x + 6, fy, z]), at([plan.x + 9.5, fy, z])], { size: 0.7, tone: "hi", pulse: true }));       // огни
-      for (let s = 0; s < 4; s++) o.push(L(k.segment([plan.x + 16 + s * 4, fy, z + 1], [plan.x + 16 + s * 4, fy, z - 1], P), { tone: "lo" }));  // решётка
+      for (let s = 0; s < 4; s++) o.push(L(k.segment([plan.x + 16 + s * 4, fy, z + 1], [plan.x + 16 + s * 4, fy, z - 1], P), { tone: "lo" }));  // решетка
     }
     o.push(D(k.corners(k.insetPlan(plan, 1.2), 2).map(([x, y]) => at([x, y, h])), { size: 0.45 }));
     return `<g>${o.join("")}</g>`;
@@ -101,7 +101,7 @@ export function stationSvg() {
     for (const f of [0.82, 0.62, 0.42, 0.22]) o.push(L(k.ring(x, y, R * f, zr, P, 64), { tone: f > 0.5 ? "lo" : "faint" }));   // зоны отражателя
     const rib = k.radialTicks(x, y, R - 1.5, 12, 3, zr, [R * 0.55, R * 0.75], P);
     o.push(L(rib.minor, { tone: "faint" }), L(rib.major, { tone: "lo" }));
-    // тренога облучателя: три ноги с кромки к вершине, сам облучатель — освещённая деталь у большой антенны
+    // тренога облучателя: три ноги с кромки к вершине, сам облучатель - освещенная деталь у большой антенны
     const apex = zr + (big ? 34 : 18);
     const legs = [0, 2.094, 4.189].map((a) => [x + Math.cos(a + 0.6) * R * 0.9, y + Math.sin(a + 0.6) * R * 0.9]);
     o.push(L(legs.map(([a, b]) => k.segment([a, b, zr], [x, y, apex - 2], P)).join(""), { tone: "mid" }));

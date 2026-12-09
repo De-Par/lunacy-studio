@@ -1,8 +1,7 @@
-// Обратная связь у места действия: тосты, диалоги, состояние кнопки, подсказки.
+// Обратная связь у места действия: тосты, диалоги, состояние кнопки, подсказки
 import { $, esc, h } from "./dom.js";
 import { icon } from "./icons.js";
 
-// ---------- тосты ----------
 let box;
 export function toast(text, { sub = "", kind = "", undo = null, undoLabel = "Отменить", timeout = 4500 } = {}) {
   box ??= document.body.appendChild(h(`<div class="toasts" role="status" aria-live="polite"></div>`));
@@ -16,7 +15,7 @@ export function toast(text, { sub = "", kind = "", undo = null, undoLabel = "О�
   el.querySelector("[data-close]").onclick = close;
   if (undo) el.querySelector("[data-undo]").onclick = () => { close(); undo(); };
   box.appendChild(el);
-  // наведение держит тост, уход мыши снова запускает отсчёт
+  // наведение держит тост, уход мыши снова запускает отсчет
   const life = undo ? Math.max(timeout, 6000) : timeout;
   let t = setTimeout(close, life);
   el.addEventListener("mouseenter", () => clearTimeout(t));
@@ -25,7 +24,6 @@ export function toast(text, { sub = "", kind = "", undo = null, undoLabel = "О�
 }
 export const toastError = (e) => toast(e.message || String(e), { kind: "err", timeout: 7000 });
 
-// ---------- диалог подтверждения ----------
 export function confirmDialog({ title, body = "", items = [], code = "", confirm = "Подтвердить", cancel = "Отмена", danger = false }) {
   return new Promise((resolve) => {
     const dlg = h(`<dialog class="dlg">
@@ -48,7 +46,7 @@ export function confirmDialog({ title, body = "", items = [], code = "", confirm
   });
 }
 
-// Общая обвязка диалогов: заголовок для скринридера и «Отмена» без отправки формы.
+// Общая обвязка диалогов: заголовок для скринридера и «Отмена» без отправки формы
 let dlgId = 0;
 export function wireDialog(dlg) {
   const h2 = dlg.querySelector("h2");
@@ -56,7 +54,7 @@ export function wireDialog(dlg) {
   dlg.querySelectorAll("[data-cancel]").forEach((b) => b.addEventListener("click", () => dlg.close("cancel")));
 }
 
-// Диалог ввода одной строки (имя профиля, макроса, эффекта).
+// Диалог ввода одной строки (имя профиля, макроса, эффекта)
 export function promptDialog({ title, label, value = "", confirm = "Сохранить", maxLength = 40, hint = "" }) {
   return new Promise((resolve) => {
     const dlg = h(`<dialog class="dlg">
@@ -80,7 +78,7 @@ export function promptDialog({ title, label, value = "", confirm = "Сохран
   });
 }
 
-// ---------- кнопка: «идёт» → итог рядом ----------
+// кнопка: «идет» → итог рядом
 // act(button, msgElement, async () => ({message}), {busy:"Записываю…", ok:"Записано"})
 export async function act(btn, msg, fn, { busy = "Записываю…", ok = "Готово", keepText = false } = {}) {
   if (btn?.classList.contains("busy")) return null;
@@ -106,7 +104,7 @@ export function setMsg(el, text, kind) {
   if (kind === "ok") el._t = setTimeout(() => { if (el.textContent === text) { el.textContent = ""; el.className = "msg"; } }, 5000);
 }
 
-// ---------- подсказки по data-tip ----------
+// подсказки по data-tip
 let tipEl;
 export function initTips() {
   const show = (e) => {

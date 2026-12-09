@@ -1,8 +1,8 @@
-// Палитра команд (Ctrl+K): переходы, частые действия, поиск по эффектам и профилям.
+// Палитра команд (Ctrl+K): переходы, частые действия, поиск по эффектам и профилям
 import { esc, h } from "./dom.js";
 
 const providers = [];
-export const addCommands = (fn) => providers.push(fn); // fn() → [{title, group, keywords?, run}]
+export const addCommands = (fn) => providers.push(fn); // Функция возвращает команды: [{title, group, keywords?, run}]
 
 let dlg;
 export function openPalette() {
@@ -22,7 +22,7 @@ export function openPalette() {
     list.innerHTML = shown.length
       ? shown.map((i, n) => `<li role="option" id="pal-${n}" data-n="${n}" aria-selected="${n === sel}"><span>${esc(i.title)}</span><small>${esc(i.group)}</small></li>`).join("")
       : `<div class="empty">Ничего не нашлось. Попробуй «эффект», «записать» или название раздела.</div>`;
-    // скринридер читает выбранную строку, хотя фокус остаётся в поле
+    // скринридер читает выбранную строку, хотя фокус остается в поле
     if (shown.length) input.setAttribute("aria-activedescendant", `pal-${sel}`); else input.removeAttribute("aria-activedescendant");
   };
   const run = (n) => { const i = shown[n]; if (!i) return; dlg.close(); i.run(); };

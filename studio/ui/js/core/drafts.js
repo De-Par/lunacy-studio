@@ -1,21 +1,21 @@
-// Черновики раскладки и макросов: живут в браузере, в клавиатуру уходят по «Записать».
-// Отмена черновика ничего не трогает в клавиатуре; черновик переживает перезагрузку страницы.
-// Запись — одна операция сервиса: сначала клавиатура, потом профиль. Сбой связи оставляет черновик на месте.
+// Черновики раскладки и макросов: живут в браузере, в клавиатуру уходят по «Записать»
+// Отмена черновика ничего не трогает в клавиатуре; черновик переживает перезагрузку страницы
+// Запись - одна операция сервиса: сначала клавиатура, потом профиль. Сбой связи оставляет черновик на месте
 import { store, emit, local, clone, same } from "./store.js";
 import { post } from "./api.js";
 
-// undo.keymap — снимки раскладки; undo.macros — {macros, keymap?}: keymap есть у шагов, которые заодно
-// сдвинули номера макросов на клавишах (удаление макроса), такой шаг отменяется целиком.
+// undo.keymap - снимки раскладки; undo.macros - {macros, keymap?}: keymap есть у шагов, которые заодно
+// сдвинули номера макросов на клавишах (удаление макроса), такой шаг отменяется целиком
 const undo = { keymap: [], macros: [] };
-// Номер правки: растёт при каждом изменении черновиков. По нему «Отменить» в уведомлении понимает,
-// что его шаг всё ещё последний, и не снимает чужой.
+// Номер правки: растет при каждом изменении черновиков. По нему «Отменить» в уведомлении понимает,
+// что его шаг все еще последний, и не снимает чужой
 let ver = 0;
 export const version = () => ver;
 
 export function initDrafts() {
   store.drafts.keymap = local.get("draft.keymap");
   store.drafts.macros = local.get("draft.macros");
-  // черновик, совпавший с записанным, — не черновик
+  // черновик, совпавший с записанным, - не черновик
   if (store.drafts.keymap && same(store.drafts.keymap, store.server.profile.keymap)) setKeymapDraft(null, false);
   if (store.drafts.macros && same(bare(store.drafts.macros), store.server.profile.macros)) setMacrosDraft(null, false);
 }
@@ -28,7 +28,6 @@ const withChanges = (base, changes) => {
 };
 const keyId = (layer, key) => `${layer}:${key}`;
 
-// ---------- раскладка ----------
 export const keymapView = () => store.drafts.keymap || store.server.profile.keymap;
 
 function setKeymapDraft(d, pushUndo = true) {
@@ -44,7 +43,7 @@ function setKeymapDraft(d, pushUndo = true) {
 export function setKeyAction(layer, keyIndex, action) {
   setKeymapDraft(withChanges(keymapView(), [{ layer, key: keyIndex, action }]));
 }
-export function applyRecipe(changes) { setKeymapDraft(withChanges(keymapView(), changes)); } // [{layer, key, action}]
+export function applyRecipe(changes) { setKeymapDraft(withChanges(keymapView(), changes)); } // Список изменений: [{layer, key, action}]
 
 export function keymapChanges() {
   const a = store.server.profile.keymap, b = keymapView(), out = [];
@@ -64,7 +63,7 @@ export function undoKeymap() {
   emit("draft", "keymap");
   return true;
 }
-// Клавиши, чьи номера макросов сдвинуты незаписанным удалением, остаются как есть: иначе разойдутся с черновиком макросов.
+// Клавиши, чьи номера макросов сдвинуты незаписанным удалением, остаются как есть: иначе разойдутся с черновиком макросов
 export function discardKeymap() {
   const linked = linkedKeys();
   if (!linked.size) return setKeymapDraft(null, false);
@@ -74,7 +73,7 @@ export function discardKeymap() {
   })), false);
 }
 
-// only — записать лишь часть черновика (остальное останется черновиком)
+// only - записать лишь часть черновика (остальное останется черновиком)
 export async function commitKeymap(only) {
   const linked = store.drafts.macros ? linkedKeys() : new Set();
   const all = keymapChanges().filter(typeof only === "function" ? only : () => true);
@@ -92,7 +91,6 @@ export async function commitKeymap(only) {
     + (held ? ` · ${held} ${plural(held, "назначение макроса ждёт", "назначения макросов ждут", "назначений макросов ждут")} записи макросов` : "") };
 }
 
-// ---------- макросы ----------
 export const macrosView = () => store.drafts.macros || store.server.profile.macros;
 const linkedKeys = () => new Set(local.get("draft.macroKeys", []));
 
@@ -105,8 +103,8 @@ function setMacrosDraft(d, pushUndo = true, keysBefore, linkedBefore = null) {
   local.set("draft.macros", store.drafts.macros);
   emit("draft", "macros");
 }
-// _o — номер макроса в клавиатуре до правки: по нему при записи сдвигаются номера в сочетаниях клавиш.
-// Метка есть у всех макросов черновика сразу, поэтому пустой список тоже честно значит «всё удалено».
+// _o - номер макроса в клавиатуре до правки: по нему при записи сдвигаются номера в сочетаниях клавиш
+// Метка есть у всех макросов черновика сразу, поэтому пустой список тоже честно значит «все удалено»
 function tagged() {
   const d = clone(macrosView());
   if (!d.some((m) => "_o" in m)) d.forEach((m, j) => { m._o = j < store.server.profile.macros.length ? j : null; });
@@ -131,7 +129,7 @@ export function undoMacros() {
   emit("draft", "macros");
   return true;
 }
-// Отменить черновик макросов. Сдвиги номеров на клавишах, сделанные удалением, откатываются вместе с ним.
+// Отменить черновик макросов. Сдвиги номеров на клавишах, сделанные удалением, откатываются вместе с ним
 export function discardMacros() {
   const linked = linkedKeys();
   if (linked.size) {
@@ -144,7 +142,7 @@ export function discardMacros() {
 }
 
 // Удалить макрос i. Номера следующих сдвигаются на один, поэтому назначения на клавишах сдвигаем вместе с ними,
-// а клавиши с самим удалённым макросом возвращаем к заводскому действию. Возвращает число затронутых клавиш.
+// а клавиши с самим удаленным макросом возвращаем к заводскому действию. Возвращает число затронутых клавиш
 export function removeMacro(i) {
   const km = keymapView(), changes = [];
   for (const layer of ["base", "fn"]) for (const [idx, a] of Object.entries(km[layer] || {})) {
@@ -176,14 +174,14 @@ export function macrosChangeCount() {
   return n;
 }
 
-// Макросы и связанные с ними назначения клавиш — одной операцией сервиса, иначе клавиши проиграют чужой макрос.
+// Макросы и связанные с ними назначения клавиш - одной операцией сервиса, иначе клавиши проиграют чужой макрос
 export async function commitMacros() {
   const list = macrosView(), saved = store.server.profile.keymap;
   const related = (c) => c.action.type === "macro" || saved[c.layer]?.[c.key]?.type === "macro";
   const rel = keymapChanges().filter(related);
   const target = rel.length ? withChanges(saved, rel) : null;
   const clean = bare(list), at = ver;
-  // сочетания (Studio) указывают на номер макроса: после удаления сдвигаем, на удалённый — снимаем
+  // сочетания (Studio) указывают на номер макроса: после удаления сдвигаем, на удаленный - снимаем
   const shifted = triggersView().map(({ i, ...x }) => x);
   const trig = same(shifted, store.server.profile.triggers || []) ? null : shifted;
   const r = await post("/api/macros", { macros: clean, ...(target ? { keymap: target } : {}), ...(trig ? { triggers: trig } : {}) });
@@ -195,7 +193,7 @@ export async function commitMacros() {
     local.set("draft.macroKeys", null);
     setKeymapDraft(rest ? clone(rest) : null, false);
   }
-  if (ver - at > (target ? 1 : 0)) {   // пока шла запись, черновик правили: правка остаётся черновиком
+  if (ver - at > (target ? 1 : 0)) {   // пока шла запись, черновик правили: правка остается черновиком
     const pos = new Map(list.map((m, j) => [m._o, j]));
     setMacrosDraft(clone(macrosView()).map((m) => ({ ...m, _o: pos.get(m._o) ?? null })), false);
     return r;
@@ -204,7 +202,7 @@ export async function commitMacros() {
   return r;
 }
 
-// Сочетания глазами черновика: номера сдвинуты незаписанным удалением, снятые не показываются. i — номер в записанном списке.
+// Сочетания глазами черновика: номера сдвинуты незаписанным удалением, снятые не показываются. i - номер в записанном списке
 export function triggersView() {
   const saved = store.server.profile.triggers || [], list = store.drafts.macros;
   const all = saved.map((t, i) => ({ ...t, i }));
@@ -213,15 +211,15 @@ export function triggersView() {
   return all.filter((t) => pos.has(t.macro)).map((t) => ({ ...t, macro: pos.get(t.macro) }));
 }
 
-// ---------- для полосы черновика ----------
-// «Отменить» из уведомления: снимает шаг, только если после него ничего не меняли.
-// "done" — снят, "stale" — после него были другие правки, "gone" — шагов уже нет (например, записали в клавиатуру).
+// для полосы черновика
+// «Отменить» из уведомления: снимает шаг, только если после него ничего не меняли
+// "done" - снят, "stale" - после него были другие правки, "gone" - шагов уже нет (например, записали в клавиатуру)
 export function undoIfLatest(kind, at) {
   if (ver !== at) return "stale";
   return (kind === "keymap" ? undoKeymap() : undoMacros()) ? "done" : "gone";
 }
 export const canUndo = (kind) => (kind === "keymap" ? undo.keymap.length : undo.macros.length) > 0;
-// Снимок перед «Отменить всё», чтобы тост мог вернуть черновик целиком.
+// Снимок перед «Отменить все», чтобы тост мог вернуть черновик целиком
 export function snapshot() {
   return { keymap: clone(store.drafts.keymap), macros: clone(store.drafts.macros), macroKeys: local.get("draft.macroKeys"),
     undo: { keymap: clone(undo.keymap), macros: clone(undo.macros) } };

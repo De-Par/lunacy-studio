@@ -1,7 +1,7 @@
-// Приближённые превью встроенных эффектов подсветки. Не эмулятор прошивки: показать характер эффекта,
-// чтобы его было легко найти в галерее. Номера режимов — как в store.server.effects.
+// Приближенные превью встроенных эффектов подсветки. Не эмулятор прошивки: показать характер эффекта,
+// чтобы его было легко найти в галерее. Номера режимов - как в store.server.effects
 // ponytail: формы выведены из названий режимов, а глазами сверены только режимы 11 и 13. Потолок: превью
-// может не совпасть с клавиатурой. Апгрейд: после сверки названий поправить формулу конкретного режима.
+// может не совпасть с клавиатурой. Апгрейд: после сверки названий поправить формулу конкретного режима
 import { keys, CODE_HID, keyByHid } from "../core/keydata.js";
 
 const hsv = (h, s, v) => {
@@ -43,7 +43,7 @@ export function effectColor(mode, key, t, p) {
       c = ph > .9 ? scale(pick(hash(key.li)), 1 - age) : [0, 0, 0]; break; }
     case 3: { const ph = hash(key.li + Math.floor(T * 1.4) * 97); const age = (T * 1.4) % 1;   // затухает при нажатии
       c = scale(pick(nx), ph > .9 ? age : 1); break; }
-    case 4: { const tw = Math.max(0, Math.sin(T * 2.2 + hash(key.li) * 40)); c = scale(pick(hash(key.li * 3)), tw ** 6); break; } // звёзды
+    case 4: { const tw = Math.max(0, Math.sin(T * 2.2 + hash(key.li) * 40)); c = scale(pick(hash(key.li * 3)), tw ** 6); break; } // звезды
     case 5: { const col = key.col + hash(key.col) * 3, y = (T * .9 + hash(col) * 7) % 1.4 - .2;  // дождь
       const d = ny - y; c = scale(pick(hash(col)), d < 0 && d > -.35 ? 1 + d / .35 : 0); break; }
     case 6: c = hsv(hash(key.li * 7.3), 1, 1); break;                          // разноцветный
@@ -62,7 +62,7 @@ export function effectColor(mode, key, t, p) {
     case 16: c = hsv((nx + ny) * .6 - T * .2 * dir, 1, 1); if (base) c = scale(base, .3 + .7 * (.5 + .5 * Math.sin((nx + ny) * 7 - T * 3 * dir))); break; // поток
     case 17: { const x = ((T * .55 * dir) % 1 + 1) % 1; const d = Math.min(Math.abs(nx - x), 1 - Math.abs(nx - x)); // волна
       c = scale(pick(x), Math.max(.06, 1 - d / .18)); break; }
-    case 18: { const s = ((nx * .8 + ny * .35 - T * .5 * dir) % 1 + 1) % 1; c = scale(pick(s), Math.max(.06, Math.sin(s * Math.PI) ** 6)); break; } // наклонённая волна
+    case 18: { const s = ((nx * .8 + ny * .35 - T * .5 * dir) % 1 + 1) % 1; c = scale(pick(s), Math.max(.06, Math.sin(s * Math.PI) ** 6)); break; } // наклоненная волна
     case 19: { const x = .5 + .5 * Math.sin(T * 1.6); const d = Math.abs(nx - x);              // курсирующий
       c = scale(pick(nx), Math.max(.05, 1 - d / .12)); break; }
     default: c = pick(nx);
@@ -71,8 +71,8 @@ export function effectColor(mode, key, t, p) {
   return scale(c, k * (mode === 0 ? 0 : 1));
 }
 
-// Режимы, которые отвечают на нажатия: 2 — клавиша загорается, 3 — гаснет. На большой карте и в зеркале их зажигают
-// настоящие нажатия (пока окно программы в фокусе), а не выдуманные, как в мини-превью галереи.
+// Режимы, которые отвечают на нажатия: 2 - клавиша загорается, 3 - гаснет. На большой карте и в зеркале их зажигают
+// настоящие нажатия (пока окно программы в фокусе), а не выдуманные, как в мини-превью галереи
 export const REACTIVE = { 2: "on", 3: "off" };
 const hits = new Map(); // light_index → время нажатия, с
 document.addEventListener("keydown", (e) => {
@@ -82,12 +82,12 @@ document.addEventListener("keydown", (e) => {
 export function liveEffectColor(mode, key, t, p) {
   const react = REACTIVE[mode];
   if (!react) return effectColor(mode, key, t, p);
-  const life = 0.3 + (5 - (+p.speed || 0)) * 0.14;            // медленнее скорость — дольше след
+  const life = 0.3 + (5 - (+p.speed || 0)) * 0.14;            // медленнее скорость - дольше след
   const age = performance.now() / 1000 - (hits.get(key.li) ?? -99), q = age < life ? age / life : 1;
   return effectColor(1, key, t, p).map((x) => x * (react === "on" ? 1 - q : q));
 }
 
-// Мини-превью: одна петля rAF на все видимые canvas, ~24 кадра в секунду.
+// Мини-превью: одна петля rAF на все видимые canvas, ~24 кадра в секунду
 const minis = new Set();
 let raf = 0, last = 0;
 const io = new IntersectionObserver((es) => es.forEach((e) => { const m = [...minis].find((x) => x.cv === e.target); if (m) m.visible = e.isIntersecting; }));

@@ -1,6 +1,6 @@
-// Карта клавиатуры как лист звёздного атласа. Один компонент на все разделы:
-// выбор клавиши, дуги переназначений, рисование цветом, тепловая карта, созвездия горячих клавиш.
-// Геометрия — из XML производителя (store.server.keys), всё рисуется в SVG.
+// Карта клавиатуры как лист звездного атласа. Один компонент на все разделы:
+// выбор клавиши, дуги переназначений, рисование цветом, тепловая карта, созвездия горячих клавиш
+// Геометрия - из studio/data/keyboard.json (store.server.keys), все рисуется в SVG
 import { keys, short, fullName, actionText } from "../core/keydata.js";
 import { reduceMotion } from "../core/dom.js";
 
@@ -13,7 +13,7 @@ const mk = (tag, attrs = {}, parent) => {
   return e;
 };
 
-// детерминированный «случайный» генератор, чтобы звёзды не прыгали между перерисовками
+// детерминированный «случайный» генератор, чтобы звезды не прыгали между перерисовками
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
 
 const lum = ([r, g, b]) => (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
@@ -30,12 +30,12 @@ export function createChart(host, opts = {}) {
   const svg = mk("svg", { viewBox: `${vb.x} ${vb.y} ${vb.w} ${vb.h}`, role: "group", "aria-label": opts.label || "Карта клавиатуры" });
   wrap.appendChild(svg);
 
-  // ---------- defs ----------
+  // Определения SVG
   const defs = mk("defs", {}, svg);
   const arrow = mk("marker", { id: "arw-" + uid(), viewBox: "0 0 8 8", refX: 6.5, refY: 4, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
   mk("path", { d: "M1 1.2 6.8 4 1 6.8", fill: "none", stroke: "var(--gold)", "stroke-width": 1.1, "stroke-linecap": "round", "stroke-linejoin": "round" }, arrow);
 
-  // ---------- атлас: сетка, большие круги, звёзды, шкалы ----------
+  // атлас: сетка, большие круги, звезды, шкалы
   const atlas = mk("g", { class: "atlas", "aria-hidden": "true" }, svg);
   const cx = minX + (maxX - minX) / 2, cy = minY + (maxY - minY) / 2;
   for (let x = Math.ceil(vb.x / 24) * 24; x < vb.x + vb.w; x += 24) mk("line", { x1: x, y1: vb.y + 14, x2: x, y2: vb.y + vb.h - 14, class: "grid" }, atlas);
@@ -71,11 +71,11 @@ export function createChart(host, opts = {}) {
   const annot = mk("text", { x: fr.x + 12, y: fr.y + 18, class: "plate-label" }, atlas);
   const annotR = mk("text", { x: fr.x + fr.w - 12, y: fr.y + 18, class: "plate-label end" }, atlas);
 
-  // ---------- клавиши ----------
+  // клавиши
   const gKeys = mk("g", { class: "keys" }, svg);
   const gArcs = mk("g", { class: "arcs", "aria-hidden": "true" }, svg);
   const gOver = mk("g", { class: "over", "aria-hidden": "true" }, svg);
-  const nodes = new Map(); // key_index → {g, cap, top, lg, sub, star}
+  const nodes = new Map(); // Элементы SVG по индексу клавиши: key_index → {g, cap, top, lg, sub, star}
   for (const k of ks) {
     const g = mk("g", { class: "key", "data-i": k.key_index, role: opts.interactive === false ? null : "button", tabindex: -1, "aria-label": fullName(k) }, gKeys);
     mk("rect", { x: k.x + .6, y: k.y + 2.2, width: k.w - 1.2, height: k.h - 1.2, rx: 4, class: "skirt" }, g);
@@ -90,7 +90,7 @@ export function createChart(host, opts = {}) {
   const firstKey = ks.reduce((a, b) => (a.y + a.x < b.y + b.x ? a : b));
   nodes.get(firstKey.key_index).g.setAttribute("tabindex", 0);
 
-  // ---------- взаимодействие ----------
+  // взаимодействие
   let selected = null, painting = false;
   const keyOf = (target) => { const g = target.closest?.(".key"); return g ? nodes.get(+g.dataset.i) : null; };
   if (opts.interactive !== false) {
@@ -139,7 +139,7 @@ export function createChart(host, opts = {}) {
     n.g.setAttribute("tabindex", 0); n.g.focus({ preventScroll: true });
   }
 
-  // ---------- нажатие: экспоненциальное следование (вниз 25 мс, вверх 70 мс) ----------
+  // нажатие: экспоненциальное следование (вниз 25 мс, вверх 70 мс)
   const press = new Map(); let frame = 0, last = 0;
   function hold(i, seconds = Infinity) { const s = press.get(i) || { at: 0, held: 0 }; s.held = seconds; press.set(i, s); run(); }
   function release(i) { const s = press.get(i); if (s) { s.held = 0; run(); } }
@@ -162,7 +162,6 @@ export function createChart(host, opts = {}) {
     frame = busy ? requestAnimationFrame(tick) : 0;
   }
 
-  // ---------- состояние ----------
   const ringEl = mk("rect", { class: "ring", rx: 6 }, gOver);
   ringEl.style.display = "none";
 

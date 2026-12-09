@@ -1,4 +1,4 @@
-/* Каркас: шапка, навигация, рабочая область, полоса черновика. */
+/* Каркас: шапка, навигация, рабочая область, полоса черновика */
 .app {
   display: grid; min-height: 100vh;
   grid-template-columns: var(--nav-w) minmax(0, 1fr);
@@ -6,11 +6,11 @@
   grid-template-areas: "brand head" "nav main";
 }
 
-/* первый запуск: содержимое раздела не показывается, пока его не начнёт собирать скелетон (main.js firstReveal) */
+/* первый запуск: содержимое раздела не показывается, пока его не начнет собирать скелетон (main.js firstReveal) */
 html[data-boot] #view { opacity: 0; }
 
 
-/* рельс слева темнее рабочей области: граница — ступенью тона, без линий */
+/* рельс слева темнее рабочей области: граница - ступенью тона, без линий */
 .brand {
   grid-area: brand; display: flex; align-items: center; gap: 10px; padding: 0 22px;
   position: sticky; top: 0; z-index: 21; background: var(--ink-0);
@@ -76,7 +76,7 @@ html[data-boot] #view { opacity: 0; }
 .draft-bar .what b { color: var(--gold); font-weight: 600; }
 .draft-bar .msg { min-height: 0; }
 
-/* баннер отключённой клавиатуры */
+/* баннер отключенной клавиатуры */
 .offline {
   display: none; align-items: center; gap: 12px; margin: 0 0 18px; padding: 10px 14px; border-radius: var(--r-panel);
   border: 1px solid rgba(226, 135, 122, .35); background: var(--danger-wash); color: var(--silver);
@@ -86,7 +86,7 @@ html[data-boot] #view { opacity: 0; }
 .offline .bline > span { flex: 1; }
 .offline .bline svg { flex: none; width: 18px; height: 18px; }   /* без размера SVG растягивался на весь экран */
 
-/* View Transitions: карта клавиатуры остаётся на месте при смене раздела */
+/* View Transitions: карта клавиатуры остается на месте при смене раздела */
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: var(--t-mid); animation-timing-function: var(--ease); }
 ::view-transition-old(kb-chart), ::view-transition-new(kb-chart) { animation-duration: var(--t-slow); }
 
@@ -99,14 +99,14 @@ html[data-boot] #view { opacity: 0; }
   .draft-bar { left: 16px; right: 16px; }
 }
 
-/* #main получает фокус после смены раздела (для скринридера) — это ориентир, а не элемент управления: без обводки */
+/* #main получает фокус после смены раздела (для скринридера) - это ориентир, а не элемент управления: без обводки */
 #main:focus { outline: none; }
 
 /* тосты не закрывают «Записать в клавиатуру», пока видна полоса черновика */
 body:has(.draft-bar.on) .toasts { bottom: 92px; }
 
-/* небо Пандоры (core/starfield.js) под интерфейсом; рельс навигации полупрозрачный — небо проступает и в нём.
-   Сияния — градиенты на своих слоях: двигаются только transform и opacity, это делает композитор без перерисовки. */
+/* небо Пандоры (core/starfield.js) под интерфейсом; рельс навигации полупрозрачный - небо проступает и в нем
+   Сияния - градиенты на своих слоях: двигаются только transform и opacity, это делает композитор без перерисовки */
 .sky {
   position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden;
   background: linear-gradient(180deg, #010208 0%, #02040c 40%, #030712 72%, #040a17 100%);

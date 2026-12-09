@@ -1,5 +1,5 @@
 // Обновления Lunacy Studio (studio/updater.py): кнопка в шапке, когда на GitHub вышла новая версия,
-// и диалог «что нового» → «Обновить». Студия сама скачает установщик, сверит SHA-256, закроется и перезапустится.
+// и диалог «что нового» → «Обновить». Студия сама скачает установщик, сверит SHA-256, закроется и перезапустится
 import { $, esc } from "./dom.js";
 import { icon } from "./icons.js";
 import { post } from "./api.js";
@@ -37,12 +37,14 @@ export async function openUpdate() {
   if (!u.available) { toast(`У тебя последняя версия — ${u.current}`); return; }
   const notes = (u.notes || "").replace(/\r/g, "").trim();
   if (!u.installed) {                // портативная версия и запуск из исходников сами не обновляются
+    const mac = u.platform === "macOS";
     const open = await confirmDialog({
-      title: `Вышла версия ${u.latest}`, confirm: "Открыть страницу выпуска", cancel: "Позже",
-      body: `Сейчас у тебя ${u.current}. Сама обновляется только установленная программа: портативную версию скачай заново, копию из исходников обнови через git pull.`,
+      title: `Вышла версия ${u.latest}`, confirm: mac ? "Скачать для этого Mac" : "Открыть страницу выпуска", cancel: "Позже",
+      body: mac ? `Сейчас у тебя ${u.current}. Скачай архив, закрой Studio через меню ☾ и замени приложение в Applications. Настройки сохранятся. Копию из исходников обнови через git pull.`
+        : `Сейчас у тебя ${u.current}. Сама обновляется только установленная программа: портативную версию скачай заново, копию из исходников обнови через git pull.`,
       code: notes ? notes.slice(0, 1800) + (notes.length > 1800 ? "\n…" : "") : "",
     });
-    if (open && u.url) window.open(u.url, "_blank", "noopener");
+    if (open && (u.download_url || u.url)) window.open(mac ? u.download_url || u.url : u.url, "_blank", "noopener");
     return;
   }
   const ok = await confirmDialog({

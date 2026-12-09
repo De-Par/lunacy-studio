@@ -1,4 +1,4 @@
-// Словарь предметной области: клавиши, коды, подписи действий. Одни и те же слова на всех экранах.
+// Словарь предметной области: клавиши, коды, подписи действий. Одни и те же слова на всех экранах
 import { store } from "./store.js";
 
 // event.code браузера → HID usage (как в Python studio/keys.py)
@@ -8,7 +8,7 @@ export const CODE_HID = (() => {
   for (let i = 1; i <= 9; i++) m["Digit" + i] = 0x1d + i;
   m.Digit0 = 0x27;
   for (let i = 1; i <= 12; i++) m["F" + i] = 0x39 + i;
-  for (let i = 13; i <= 24; i++) m["F" + i] = 0x5b + i; // F13..F24 = 0x68..0x73: недоступны, но узнаём
+  for (let i = 13; i <= 24; i++) m["F" + i] = 0x5b + i; // F13..F24 = 0x68..0x73: недоступны, но узнаем
   for (let i = 1; i <= 9; i++) m["Numpad" + i] = 0x58 + i;
   Object.assign(m, {
     Enter: 0x28, Escape: 0x29, Backspace: 0x2a, Tab: 0x2b, Space: 0x2c, Minus: 0x2d, Equal: 0x2e,
@@ -24,7 +24,7 @@ export const CODE_HID = (() => {
   return m;
 })();
 
-export const HID_LIMIT = 0x65; // выше клавиатура коды не доносит (проверено: F13 не дошёл)
+export const HID_LIMIT = 0x65; // выше клавиатура коды не доносит (проверено: F13 не дошел)
 export const isModifierHid = (h) => h >= 0xe0 && h <= 0xe7;
 
 // Короткие подписи для карты и списков
@@ -73,7 +73,8 @@ export const keyByHid = (hid) => keys().find((k) => k.hid === hid && k.name !== 
 export const MODS = [
   { bit: 1, name: "Ctrl" }, { bit: 2, name: "Shift" }, { bit: 4, name: "Alt" }, { bit: 8, name: "Win" },
 ];
-export const modsText = (m) => MODS.filter((x) => m & x.bit).map((x) => x.name).join("+");
+export const modifierLabel = (label) => store.server?.platform?.name === "macOS" ? ({ Win: "Cmd", Alt: "Option" }[label] || label) : label;
+export const modsText = (m) => MODS.filter((x) => m & x.bit).map((x) => modifierLabel(x.name)).join("+");
 
 export const MEDIA = [
   { id: "play_pause", label: "Пуск / пауза", icon: "playpause" }, { id: "next", label: "Следующий трек", icon: "next" },
@@ -121,7 +122,7 @@ export function effectName(i) {
   return store.server?.profile?.effect_names?.[i] || store.server?.effects?.[i] || `Режим ${i}`;
 }
 
-// Символ, который наберёт HID при раскладке US (для предпросмотра макросов)
+// Символ, который наберет HID при раскладке US (для предпросмотра макросов)
 const US = (() => {
   const m = {};
   "abcdefghijklmnopqrstuvwxyz".split("").forEach((c, i) => { m[0x04 + i] = [c, c.toUpperCase()]; });
@@ -139,7 +140,7 @@ const RU_KEYS = (() => {
   return m;
 })();
 
-// Что наберёт макрос: учитывает Shift; ru=true — как будет в русской раскладке
+// Что наберет макрос: учитывает Shift; ru=true - как будет в русской раскладке
 export function macroPreview(actions, ru = false) {
   let shift = false, out = "";
   for (const [kind, v] of actions) {
@@ -157,5 +158,5 @@ export function macroDuration(actions) {
 }
 export const macroBytes = (macros) => 400 + macros.reduce((s, m) => s + (m.actions.length ? 8 + 4 * m.actions.length : 0), 0); // как macros_bytes в actions.py
 // Память макросов 0xE00 байт режется блоками по 64 с маркером в конце (Keyboard.macro_buffer):
-// данные до 3 520 байт включительно помещаются, дальше — нет. Сервер проверяет то же самое перед записью.
+// данные до 3 520 байт включительно помещаются, дальше - нет. Сервер проверяет то же самое перед записью
 export const MACRO_LIMIT = 3520;

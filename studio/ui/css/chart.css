@@ -1,4 +1,4 @@
-/* Карта клавиатуры: лист звёздного атласа. */
+/* Карта клавиатуры: лист звездного атласа */
 .chart { position: relative; width: 100%; }
 .chart svg { width: 100%; height: auto; overflow: visible; user-select: none; -webkit-user-select: none; }
 
@@ -53,7 +53,7 @@
 .chart.compact .scale, .chart.compact .plate-label { display: none; }
 .chart.mode-paint .key { cursor: crosshair; }
 
-/* скелетон transitions.dev: тема обсерватории. :root:root:root перебивает тёмный блок модуля (:root:not(...)) */
+/* скелетон transitions.dev: тема обсерватории. :root:root:root перебивает темный блок модуля (:root:not(...)) */
 :root:root:root {
   --gen-line: rgba(196, 207, 232, .55);
   --gen-strong: #d8bd84;
@@ -64,7 +64,7 @@
   --gen-font: "Bahnschrift SemiCondensed", "Bahnschrift", sans-serif;
 }
 
-/* ===== Клавиатура «как в жизни» (chart/real.js): цвета настоящей Lunacy In Space 98 ===== */
+/* Клавиатура «как в жизни» (chart/keyboard-iso.js): цвета настоящей Lunacy In Space 98 */
 .chart.real svg { overflow: visible; }
 .chart.real .shadow { fill: #000; opacity: .55; }
 .chart.real .edge { fill: none; stroke: rgba(0, 0, 0, .55); stroke-width: .6; vector-effect: non-scaling-stroke; }
@@ -78,7 +78,7 @@
 .chart.real .outline { fill: none; stroke-width: .55; vector-effect: non-scaling-stroke; pointer-events: none; }
 .chart.real .ctop { transition: filter var(--t-fast) var(--ease); }
 .chart.real .face { pointer-events: none; }
-/* подписи — shine-through: цвет задаёт --lgd (серый на белых, белый на тёмных, цвет подсветки — когда горит) */
+/* подписи - shine-through: цвет задает --lgd (серый на белых, белый на темных, цвет подсветки - когда горит) */
 .chart.real .key { --lgd: rgb(141 141 137); }
 .chart.real .key.dark { --lgd: rgb(230 230 226); }
 .chart.real .kl { font-family: var(--font-ui); font-weight: 600; text-anchor: middle; dominant-baseline: middle; fill: var(--lgd); }
@@ -116,13 +116,13 @@
 .chart.real .halo .ico-fill { fill: var(--lgd); }
 .chart.real .halo .badge, .chart.real .halo .badge-t { display: none; }
 
-/* слои поверх клавиш — только картинка: клики проходят к клавишам */
+/* слои поверх клавиш - только картинка: клики проходят к клавишам */
 .chart.real .halo, .chart.real .arcs, .chart.real .over, .chart.real .decal, .chart.real .glow, .chart.real .base-over, .chart.real .body { pointer-events: none; }
-/* правила плоской карты, которые не должны цеплять объёмную */
+/* правила плоской карты, которые не должны цеплять объемную */
 .chart.real.mode-paint .key { cursor: crosshair; }
 .chart.real .ring { stroke-opacity: 1; transition: none; }
 .chart.real .halo .halo-k[data-mapped] { transform: translateY(-2.6px); }
-/* отключённая: бледная и перечёркнутая, как в SPEC */
+/* отключенная: бледная и перечеркнутая, как в SPEC */
 .chart.real .key[data-disabled] .kl { text-decoration: line-through; }
 /* неинтерактивная карта (превью эффекта, «Живая»): без руки-курсора и подсветки наведения */
 .chart.real.static .key { cursor: default; }
