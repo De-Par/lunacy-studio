@@ -174,7 +174,10 @@ class RequestHandler(BaseHTTPRequestHandler):
             fn = self.server.routes.post.get(path)
             if not fn:
                 return self._send(404, {"error": "нет такого метода"})
-            return self._send(200, fn(json.loads(body or b"{}")))
+            payload = json.loads(body or b"{}")
+            if not isinstance(payload, dict):
+                raise ValueError("нужен JSON-объект")
+            return self._send(200, fn(payload))
         except Offline as e:
             return self._send(503, {"error": str(e)})
         except Busy as e:
