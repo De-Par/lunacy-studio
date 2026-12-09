@@ -16,7 +16,7 @@ from fake_keyboard import FakeKeyboard
 from fake_key_watcher import KeyWatcher
 from studio.device import DeviceManager, Offline
 from studio.live import LiveEngine
-from studio.keys import BY_HID
+from studio.keys import BY_HID, KEYS
 from studio.layout_flash import language_key
 from studio.services.configuration import ConfigurationService
 from studio.services.lighting import LightingService
@@ -58,6 +58,118 @@ class LightingModeTests(unittest.TestCase):
         self.dm.kb.live.assert_not_called()
         self.assertTrue(self.store.get("smart", "hints"))
         self.assertTrue(self.store.get("smart", "layout_flash"))
+
+    def enable_idle(self, setting=1):
+        now = time.monotonic()
+        self.store.set({"sleep": setting}, "settings")
+        self.engine._draw(now)
+        self.dm.kb.live.reset_mock()
+        return now
+
+    def test_idle_uses_selected_timeout_and_disables_all_live_layers(self):
+        for setting, seconds in ((1, 60), (2, 300), (3, 1800)):
+            with self.subTest(setting=setting):
+                now = self.enable_idle(setting)
+                self.engine.watcher.idle = seconds - 0.1
+                self.engine._draw(now + seconds - 0.1)
+                self.assertEqual(self.engine.overlay, "сплошной цвет")
+                self.engine.watcher.idle = seconds
+                self.engine.flash_layout("ru")
+                self.engine._draw(now + seconds)
+                self.assertEqual(self.engine.overlay, "подсветка выключена по таймеру")
+                frame = self.dm.kb.live.call_args.args[0]
+                self.assertEqual(set(frame.values()), {(0, 0, 0)})
+                self.assertEqual(set(frame), {key.light_index for key in KEYS})
+                self.engine.cancel_layout_flash()
+
+    def test_idle_black_frame_is_renewed_without_changing_saved_lighting(self):
+        self.lighting.apply_effect({"mode": 2, "rgb": [0, 255, 0]})
+        lighting = self.store.get("lighting")
+        now = self.enable_idle()
+        self.engine.watcher.idle = 60
+        with patch.object(self.dm.kb, "light_mode") as mode:
+            self.engine._draw(now + 60)
+            self.engine._draw(now + 60.2)
+            self.assertEqual(self.dm.kb.live.call_count, 1)
+            self.engine._draw(now + 61)
+            self.assertEqual(self.dm.kb.live.call_count, 2)
+            mode.assert_not_called()
+        self.assertEqual(self.store.get("lighting"), lighting)
+        self.assertEqual(self.store.get("settings", "sleep"), 1)
+
+    def test_key_activity_wakes_hardware_lighting_and_is_not_consumed(self):
+        for kind in ("effect", "user"):
+            with self.subTest(kind=kind):
+                if kind == "effect":
+                    self.lighting.apply_effect({"mode": 2, "rgb": [0, 255, 0]})
+                else:
+                    self.lighting.apply_colors({"colors": {"1": [50, 20, 200]}, "brightness": 3})
+                now = self.enable_idle()
+                self.engine.watcher.idle = 60
+                self.engine._draw(now + 60)
+                self.assertEqual(set(self.dm.kb.live.call_args.args[0].values()), {(0, 0, 0)})
+                method = "light_mode" if kind == "effect" else "user_light_mode"
+                with patch.object(self.dm.kb, method) as restore:
+                    result = self.engine.watcher.set_key({"vk": 0x41, "down": True})
+                    self.assertEqual(result, {"ok": True})
+                    self.engine._draw(now + 60.1)
+                    restore.assert_called_once()
+                    self.assertIs(restore.call_args.kwargs["save"], False)
+                    self.engine._draw(now + 60.2)
+                    self.assertEqual(restore.call_count, 1)
+                self.assertIsNone(self.engine.overlay)
+
+    def test_key_activity_wakes_software_background(self):
+        now = self.enable_idle()
+        self.engine.watcher.idle = 60
+        self.engine._draw(now + 60)
+        self.engine.watcher.set_key({"vk": 0x41, "down": True})
+        self.engine._draw(now + 60.1)
+        self.assertEqual(self.engine.overlay, "сплошной цвет")
+        self.assertEqual(set(self.dm.kb.live.call_args.args[0].values()), {(40, 0, 120)})
+
+    def test_idle_never_and_held_modifiers_keep_lighting_on(self):
+        now = self.enable_idle(setting=0)
+        self.engine.watcher.idle = 10000
+        self.engine._draw(now + 10000)
+        self.assertEqual(self.engine.overlay, "сплошной цвет")
+        now = self.enable_idle()
+        self.engine.watcher.set_key({"vk": 0x5B, "down": True})
+        self.engine.watcher.idle = 10000
+        self.engine._draw(now + 10000)
+        self.assertNotEqual(self.engine.overlay, "подсветка выключена по таймеру")
+
+    def test_idle_starts_after_configuration_and_preview_wakes_lighting(self):
+        now = self.enable_idle()
+        self.engine.watcher.idle = 10000
+        self.engine._draw(now + 59)
+        self.assertEqual(self.engine.overlay, "сплошной цвет")
+        self.engine._draw(now + 60)
+        with patch("studio.live.time.monotonic", return_value=now + 61):
+            self.engine.show_preview({1: (1, 2, 3)}, seconds=5)
+        self.engine._draw(now + 61)
+        self.assertEqual(self.engine.overlay, "превью")
+        with patch("studio.live.time.monotonic", return_value=now + 62):
+            self.configuration.apply_settings({"sleep": 1})
+        self.engine._draw(now + 121)
+        self.assertEqual(self.engine.overlay, "сплошной цвет")
+        self.engine._draw(now + 122)
+        self.assertEqual(self.engine.overlay, "подсветка выключена по таймеру")
+
+    def test_idle_retries_busy_device_and_disabled_timeout_restores_light(self):
+        self.lighting.apply_effect({"mode": 2})
+        now = self.enable_idle()
+        self.engine.watcher.idle = 60
+        with self.dm.lock:
+            self.engine._draw(now + 60)
+        self.dm.kb.live.assert_not_called()
+        self.engine._draw(now + 60.1)
+        self.dm.kb.live.assert_called_once()
+        self.store.set(0, "settings", "sleep")
+        with patch.object(self.dm.kb, "light_mode") as restore:
+            self.engine._draw(now + 60.2)
+            restore.assert_called_once()
+        self.assertIsNone(self.engine.overlay)
 
     def test_effect_disables_solid_and_preview_and_persists_switch(self):
         self.engine.show_preview({1: (1, 2, 3)}, seconds=5)

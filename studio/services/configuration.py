@@ -139,6 +139,7 @@ class ConfigurationService:
         }
         self.device_manager.run(lambda kb: kb.settings(**v), "настройки")
         self.store.set(v, "settings")
+        self.engine.reset_idle()
         self.mark_changed()
         return {"ok": True, "message": "Настройки записаны"}
 

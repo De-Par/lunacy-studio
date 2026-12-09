@@ -16,6 +16,7 @@ from .live_screen import LiveScreen
 from .combos import Combos
 from .paths import IS_MACOS
 from .layout_flash import LayoutFlash, LABELS, language_key
+from .idle import IdleTimer
 
 log = logging.getLogger("live")
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -93,6 +94,7 @@ class LiveEngine:
         self._flash_lock = threading.Lock()
         self.preview = None  # (до, кадр, подпись) - превью и вспышки из интерфейса
         self._lighting_lock = threading.RLock()
+        self.idle = IdleTimer()
         self.timer = None  # {"start": monotonic, "total": с} - фокус-таймер
         self.stats = system_stats.Stats()
         self.screen = LiveScreen(dm, store, self.stats)  # живой экран: числа вместо часов
@@ -110,7 +112,12 @@ class LiveEngine:
 
     def show_preview(self, frame, seconds=3.0, label="превью"):
         with self._lighting_lock:
+            self.idle.reset()
             self.preview = (time.monotonic() + seconds, frame, label)
+
+    def reset_idle(self):
+        with self._lighting_lock:
+            self.idle.reset()
 
     @contextmanager
     def hardware_lighting(self):
@@ -122,6 +129,7 @@ class LiveEngine:
             self._last_frame = None
             self.overlay = None
             self._hardware_restore_pending = False
+            self.idle.reset()
 
     def flash_layout(self, language):
         smart = self.store.get("smart")
@@ -357,7 +365,13 @@ class LiveEngine:
             self._ov = None
             layout_frame = None
             hints_frame = None
-            if self.preview and self.preview[0] > now:
+            setting = (self.store.get("settings") or {}).get("sleep", 0)
+            elapsed = self.watcher.idle_seconds() if setting else 0.0
+            sleeping = self.idle.expired(setting, elapsed, now)
+            if sleeping:
+                frame = {key.light_index: (0, 0, 0) for key in K.KEYS}
+                self._ov = "подсветка выключена по таймеру"
+            elif self.preview and self.preview[0] > now:
                 frame, self._ov = self.preview[1], self.preview[2]
             else:
                 self.preview = None
@@ -382,7 +396,7 @@ class LiveEngine:
             if frame != self._last_frame or now - self._last_sent > KEEPALIVE:
                 if self.dm.try_run(lambda kb: kb.live(frame)) is not None:
                     self._last_frame, self._last_sent = frame, now
-                    if layout_frame is not None or hints_frame is not None:
+                    if sleeping or layout_frame is not None or hints_frame is not None:
                         self._hardware_restore_pending = True
                     return 1
             return 0

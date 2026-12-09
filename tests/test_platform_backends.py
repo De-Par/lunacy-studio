@@ -190,6 +190,55 @@ class PlatformTests(unittest.TestCase):
             self.assertTrue(watcher.handle(0x4D, False))
 
     @unittest.skipUnless(sys.platform == "darwin", "macOS native backends")
+    def test_mac_keyboard_idle_works_without_event_tap(self):
+        from studio.platforms.macos import api as mac_api
+
+        watcher = mac_api.KeyWatcher(start=False)
+        with (
+            patch.object(mac_api.Q, "CGEventSourceFlagsState", return_value=0) as flags,
+            patch.object(mac_api.Q, "CGEventSourceSecondsSinceLastEventType") as elapsed,
+        ):
+            elapsed.side_effect = [90.0, 80.0, 120.0]
+            self.assertEqual(watcher.idle_seconds(), 80.0)
+            self.assertEqual(
+                [call.args[1] for call in elapsed.call_args_list],
+                [
+                    mac_api.Q.kCGEventKeyDown,
+                    mac_api.Q.kCGEventKeyUp,
+                    mac_api.Q.kCGEventFlagsChanged,
+                ],
+            )
+            elapsed.reset_mock()
+            flags.return_value = mac_api.MOD_FLAGS["win"] | 0x0008
+            self.assertEqual(watcher.idle_seconds(), 0.0)
+            elapsed.assert_not_called()
+        self.assertIsNone(watcher.tap)
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows native backends")
+    def test_windows_keyboard_idle_ignores_injected_input(self):
+        import ctypes
+        from studio.platforms.windows import api as win_api
+
+        with (
+            patch.object(win_api.threading.Thread, "start"),
+            patch.object(win_api.time, "monotonic", return_value=100) as clock,
+            patch.object(win_api.u32, "CallNextHookEx", return_value=0),
+        ):
+            watcher = win_api.KeyWatcher()
+            clock.return_value = 150
+            self.assertEqual(watcher.idle_seconds(), 50)
+            event = win_api.KBD()
+            event.vk, event.flags = 0x41, 0x10
+            watcher._hook(0, 0x100, ctypes.addressof(event))
+            self.assertEqual(watcher.idle_seconds(), 50)
+            event.flags = 0
+            watcher._hook(0, 0x100, ctypes.addressof(event))
+            self.assertEqual(watcher.idle_seconds(), 0)
+            clock.return_value = 160
+            watcher._hook(0, 0x101, ctypes.addressof(event))
+            self.assertEqual(watcher.idle_seconds(), 0)
+
+    @unittest.skipUnless(sys.platform == "darwin", "macOS native backends")
     def test_mac_modifiers_work_without_event_tap_and_keep_hold_delay(self):
         from studio.platforms.macos import api as mac_api
 

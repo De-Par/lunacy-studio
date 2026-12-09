@@ -59,6 +59,7 @@ class SignalService:
             result = self._configure(payload)
         if "layout_flash" in payload and not self.store.get("smart", "layout_flash"):
             self.engine.cancel_layout_flash()
+        self.engine.reset_idle()
         return result
 
     def _configure(self, payload):

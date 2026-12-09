@@ -97,6 +97,7 @@ class KeyWatcher:
         self.minutes = {}  # минута (int(time/60)) -> нажатий
         self.day, self.today = time.strftime("%Y-%m-%d"), 0
         self._eaten = set()  # VK проглоченных сочетаний: их отпускание тоже глотаем
+        self._last_input = time.monotonic()
         self._proc = PROC(self._hook)
         threading.Thread(target=self._loop, name="keyhook", daemon=True).start()
 
@@ -115,6 +116,8 @@ class KeyWatcher:
                 k = ctypes.cast(lp, ctypes.POINTER(KBD)).contents
                 vk = k.vk
                 down = wp in (0x100, 0x104)
+                if not (k.flags & 0x10):
+                    self._last_input = time.monotonic()
                 if vk in MODS:
                     if down:
                         if not self.held:
@@ -157,6 +160,12 @@ class KeyWatcher:
         except Exception:
             pass
         return u32.CallNextHookEx(None, code, wp, lp)
+
+    def idle_seconds(self):
+        """Автоповтор и отпускание сбрасывают таймер, программные макросы его не будят"""
+        if self.mods():
+            return 0.0
+        return max(0.0, time.monotonic() - self._last_input)
 
     def _loop(self):
         h = u32.SetWindowsHookExW(13, self._proc, None, 0)

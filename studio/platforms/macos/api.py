@@ -207,6 +207,18 @@ class KeyWatcher:
         with self._state_lock:
             return self._handle(vk, down, injected)
 
+    def idle_seconds(self):
+        """Время без ввода с любой клавиатуры, доступное без разрешения на перехват"""
+        if self.mods():
+            return 0.0
+        return max(
+            0.0,
+            min(
+                Q.CGEventSourceSecondsSinceLastEventType(Q.kCGEventSourceStateHIDSystemState, kind)
+                for kind in (Q.kCGEventKeyDown, Q.kCGEventKeyUp, Q.kCGEventFlagsChanged)
+            ),
+        )
+
     def _handle(self, vk, down, injected):
         if injected:
             return False

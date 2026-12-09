@@ -20,11 +20,13 @@ class KeyWatcher:
         self.mods_since, self.other_pressed = 0.0, False
         self.counting = False
         self.on_key = self.on_combo = None
+        self.idle = 0.0
 
     def mods(self):
         return frozenset(MODS[v] for v in self.held)
 
     def set_key(self, body):
+        self.idle = 0.0
         vk = int(body["vk"])
         if body["down"]:
             if vk in MODS:
@@ -38,6 +40,9 @@ class KeyWatcher:
         else:
             self.held.discard(vk)
         return {"ok": True}
+
+    def idle_seconds(self):
+        return 0.0 if self.held else self.idle
 
     def take_counts(self):
         return {}
